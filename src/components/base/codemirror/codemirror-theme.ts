@@ -27,7 +27,7 @@ const lightHighlight = defineHighlight(SYNTAX_RULES_LIGHT)
 /**
  * Paints every editor surface from the app palette so the editor reads as part
  * of the dialog instead of a foreign widget, the way `use-custom-theme` scopes
- * CSS injection to the Monaco view it replaces.
+ * CSS injection to the editor's own DOM.
  */
 export const createEditorTheme = (theme: Theme, fontFamily: string) => {
   const { palette } = theme
