@@ -27,11 +27,10 @@ export default defineConfig({
   build: {
     outDir: '../dist',
     emptyOutDir: true,
-    // The lazy Monaco editor chunk is ~2.7 MB minified: splitting it further
-    // cuts Monaco's module graph into mutually dependent chunks, so the
-    // threshold sits just above it. An accidental eager import still fails
-    // `check:bundle-budget`, which is the regression this guard protects.
-    chunkSizeWarningLimit: 2800,
+    // The lazy editor chunk is ~550 kB minified. The threshold leaves headroom
+    // for normal growth while still warning if a new editor dependency doubles
+    // the payload; an accidental eager import fails `check:bundle-budget`.
+    chunkSizeWarningLimit: 650,
     rollupOptions: {
       input: {
         main: path.resolve('src/index.html'),

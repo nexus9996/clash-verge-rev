@@ -195,9 +195,6 @@
       }
     },
     "editor": {
-      "actions": {
-        "format": "Dokument formatieren"
-      },
       "messages": {
         "readOnly": "Bearbeitung im schreibgeschützten Modus nicht möglich"
       },

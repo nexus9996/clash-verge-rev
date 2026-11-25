@@ -35,7 +35,10 @@ import { Controller, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 
 import { BaseSearchBox, Switch } from '@/components/base'
-import { MonacoEditor } from '@/components/base/monaco-editor'
+import {
+  CodeMirrorEditor,
+  type CodeMirrorHandle,
+} from '@/components/base/codemirror'
 import { GroupItem } from '@/components/profile/group-item'
 import {
   getNetworkInterfaces,
@@ -44,9 +47,6 @@ import {
 } from '@/services/cmds'
 import { mutate } from '@/services/mutate'
 import { showNotice } from '@/services/notice-service'
-import { useThemeMode } from '@/services/states'
-import type { MonacoEditorInstance } from '@/types/monaco'
-import { MONACO_FONT_FAMILY } from '@/utils/font-family'
 import { parseYamlSafe } from '@/utils/yaml'
 
 import {
@@ -91,8 +91,7 @@ export const GroupsEditorViewer = (props: Props) => {
         : value,
     [t],
   )
-  const themeMode = useThemeMode()
-  const editorRef = useRef<MonacoEditorInstance | null>(null)
+  const editorRef = useRef<CodeMirrorHandle | null>(null)
   const [prevData, setPrevData] = useState('')
   const [currData, setCurrData] = useState('')
   const [visualization, setVisualization] = useState(true)
@@ -394,13 +393,6 @@ export const GroupsEditorViewer = (props: Props) => {
     fetchProfile()
     getInterfaceNameList()
   }, [fetchContent, fetchProfile, getInterfaceNameList, open])
-
-  useEffect(() => {
-    return () => {
-      editorRef.current?.dispose()
-      editorRef.current = null
-    }
-  }, [])
 
   const validateGroup = () => {
     const group = formIns.getValues()
@@ -1037,33 +1029,14 @@ export const GroupsEditorViewer = (props: Props) => {
             </List>
           </>
         ) : (
-          <MonacoEditor
+          <CodeMirrorEditor
             height="100%"
             language="yaml"
             value={currData}
-            theme={themeMode === 'light' ? 'light' : 'vs-dark'}
-            onMount={(editorInstance) => {
-              editorRef.current = editorInstance
+            onChange={(value) => setCurrData(value)}
+            onMount={(handle) => {
+              editorRef.current = handle
             }}
-            options={{
-              tabSize: 2, // 根据语言类型设置缩进大小
-              minimap: {
-                enabled: document.documentElement.clientWidth >= 1500, // 超过一定宽度显示minimap滚动条
-              },
-              mouseWheelZoom: true, // 按住Ctrl滚轮调节缩放比例
-              quickSuggestions: {
-                strings: true, // 字符串类型的建议
-                comments: true, // 注释类型的建议
-                other: true, // 其他类型的建议
-              },
-              padding: {
-                top: 33, // 顶部padding防止遮挡snippets
-              },
-              fontFamily: MONACO_FONT_FAMILY,
-              fontLigatures: false, // 连字符
-              smoothScrolling: true, // 平滑滚动
-            }}
-            onChange={(value) => setCurrData(value ?? '')}
           />
         )}
       </DialogContent>

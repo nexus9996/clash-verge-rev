@@ -368,9 +368,6 @@ export interface TranslationResources {
           title: string
         }
         editor: {
-          actions: {
-            format: string
-          }
           enhance: {
             globalMerge: string
             globalScript: string

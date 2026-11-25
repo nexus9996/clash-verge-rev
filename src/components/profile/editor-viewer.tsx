@@ -1,7 +1,6 @@
 import {
   CloseFullscreenRounded,
   ContentPasteRounded,
-  FormatPaintRounded,
   OpenInFullRounded,
   RestartAltRounded,
 } from '@mui/icons-material'
@@ -20,23 +19,21 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { BaseLoadingOverlay } from '@/components/base'
-import { MonacoEditor } from '@/components/base/monaco-editor'
+import {
+  CodeMirrorEditor,
+  type CodeMirrorHandle,
+} from '@/components/base/codemirror'
 import { showNotice } from '@/services/notice-service'
-import { useThemeMode } from '@/services/states'
-import type { MonacoEditorInstance, MonacoMarker } from '@/types/monaco'
 import debounce from '@/utils/debounce'
-import { MONACO_FONT_FAMILY } from '@/utils/font-family'
 
 const appWindow = getCurrentWebviewWindow()
-
-type EditorLanguage = 'yaml' | 'javascript' | 'css'
 
 export interface EditorViewerProps {
   open: boolean
   title?: string | ReactNode
   description?: ReactNode
   value: string
-  language: EditorLanguage
+  language: 'yaml' | 'javascript' | 'css'
   path: string
   readOnly?: boolean
   loading?: boolean
@@ -46,7 +43,6 @@ export interface EditorViewerProps {
   onSave?: () => void | Promise<void>
   onResetToDefault?: () => void
   onClose: () => void
-  onValidate?: (markers: MonacoMarker[]) => void
 }
 
 export const EditorViewer = ({
@@ -55,7 +51,6 @@ export const EditorViewer = ({
   description,
   value,
   language,
-  path,
   readOnly = false,
   loading = false,
   dirty,
@@ -64,22 +59,13 @@ export const EditorViewer = ({
   onSave,
   onResetToDefault,
   onClose,
-  onValidate,
 }: EditorViewerProps) => {
   const { t } = useTranslation()
-  const themeMode = useThemeMode()
   const [isMaximized, setIsMaximized] = useState(false)
-  const editorRef = useRef<MonacoEditorInstance | null>(null)
+  const handleRef = useRef<CodeMirrorHandle | null>(null)
 
   const resolvedTitle = title ?? t('profiles.components.menu.editFile')
   const disableSave = loading || saveDisabled || dirty === false
-
-  const syncEditorValue = useCallback(() => {
-    const model = editorRef.current?.getModel()
-    if (model && model.getValue() !== value) {
-      model.setValue(value)
-    }
-  }, [value])
 
   const syncMaximizedState = useCallback(async () => {
     try {
@@ -110,36 +96,13 @@ export const EditorViewer = ({
 
   const handlePaste = useLockFn(async () => {
     try {
-      if (readOnly || loading || !editorRef.current) return
+      if (readOnly || loading || !handleRef.current) return
 
       const text = await navigator.clipboard.readText()
       if (!text) return
 
-      const editorInstance = editorRef.current
-      const model = editorInstance.getModel()
-      const selections = editorInstance.getSelections()
-      if (!model || !selections || selections.length === 0) return
-
-      editorInstance.pushUndoStop()
-      editorInstance.executeEdits(
-        'explicit-paste',
-        selections.map((selection) => ({
-          range: selection,
-          text,
-          forceMoveMarkers: true,
-        })),
-      )
-      editorInstance.pushUndoStop()
-      editorInstance.focus()
-    } catch (error) {
-      showNotice.error(error)
-    }
-  })
-
-  const handleFormat = useLockFn(async () => {
-    try {
-      if (loading) return
-      await editorRef.current?.getAction('editor.action.formatDocument')?.run()
+      handleRef.current.insertText(text)
+      handleRef.current.focus()
     } catch (error) {
       showNotice.error(error)
     }
@@ -149,7 +112,7 @@ export const EditorViewer = ({
     try {
       await appWindow.toggleMaximize()
       await syncMaximizedState()
-      editorRef.current?.layout()
+      handleRef.current?.layout()
     } catch (error) {
       showNotice.error(error)
     }
@@ -161,17 +124,12 @@ export const EditorViewer = ({
   }, [open, syncMaximizedState])
 
   useEffect(() => {
-    if (!open || loading) return
-    syncEditorValue()
-  }, [loading, open, syncEditorValue])
-
-  useEffect(() => {
     if (!open) return
 
     const onResized = debounce(() => {
       void syncMaximizedState()
       try {
-        editorRef.current?.layout()
+        handleRef.current?.layout()
       } catch {
         // Ignore transient layout errors during window transitions.
       }
@@ -183,13 +141,6 @@ export const EditorViewer = ({
       unlistenResized.then((unlisten) => unlisten())
     }
   }, [open, syncMaximizedState])
-
-  useEffect(() => {
-    return () => {
-      editorRef.current?.dispose()
-      editorRef.current = null
-    }
-  }, [])
 
   return (
     <Dialog
@@ -214,46 +165,13 @@ export const EditorViewer = ({
         <div style={{ position: 'relative', flex: '1 1 auto', minHeight: 0 }}>
           <BaseLoadingOverlay isLoading={loading} />
           {!loading && (
-            <MonacoEditor
-              height="100%"
-              path={path}
+            <CodeMirrorEditor
               value={value}
               language={language}
-              theme={themeMode === 'light' ? 'light' : 'vs-dark'}
-              loading={null}
-              saveViewState
-              keepCurrentModel={false}
-              onMount={(editorInstance) => {
-                editorRef.current = editorInstance
-                syncEditorValue()
-              }}
-              onChange={(nextValue) => onChange?.(nextValue ?? '')}
-              onValidate={onValidate}
-              options={{
-                automaticLayout: true,
-                tabSize: 2,
-                minimap: {
-                  enabled:
-                    typeof document !== 'undefined' &&
-                    document.documentElement.clientWidth >= 1500,
-                },
-                mouseWheelZoom: true,
-                readOnly,
-                readOnlyMessage: {
-                  value: t('profiles.modals.editor.messages.readOnly'),
-                },
-                renderValidationDecorations: 'on',
-                quickSuggestions: {
-                  strings: true,
-                  comments: true,
-                  other: true,
-                },
-                padding: {
-                  top: 33,
-                },
-                fontFamily: MONACO_FONT_FAMILY,
-                fontLigatures: false,
-                smoothScrolling: true,
+              readOnly={readOnly}
+              onChange={(nextValue) => onChange?.(nextValue)}
+              onMount={(handle) => {
+                handleRef.current = handle
               }}
             />
           )}
@@ -274,18 +192,6 @@ export const EditorViewer = ({
             }}
           >
             <ContentPasteRounded fontSize="inherit" />
-          </IconButton>
-          <IconButton
-            size="medium"
-            color="inherit"
-            sx={{ display: readOnly ? 'none' : '' }}
-            title={t('profiles.modals.editor.actions.format')}
-            disabled={loading}
-            onClick={() => {
-              void handleFormat()
-            }}
-          >
-            <FormatPaintRounded fontSize="inherit" />
           </IconButton>
           <IconButton
             size="medium"

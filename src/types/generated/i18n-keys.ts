@@ -316,7 +316,6 @@ export const translationKeys = [
   'profiles.modals.groupsEditor.toggles.hidden',
   'profiles.modals.groupsEditor.actions.prepend',
   'profiles.modals.groupsEditor.actions.append',
-  'profiles.modals.editor.actions.format',
   'profiles.modals.editor.messages.readOnly',
   'profiles.modals.editor.enhance.globalMerge',
   'profiles.modals.editor.enhance.globalScript',

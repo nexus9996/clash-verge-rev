@@ -195,9 +195,6 @@
       }
     },
     "editor": {
-      "actions": {
-        "format": "文書を整形する"
-      },
       "messages": {
         "readOnly": "読み取り専用モードでは編集できません。"
       },

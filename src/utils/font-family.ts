@@ -2,7 +2,7 @@ import getSystem from './get-system'
 
 const OS = getSystem()
 
-const MONACO_FONT_FAMILY_BASE = [
+const EDITOR_FONT_FAMILY_BASE = [
   'Fira Code',
   'JetBrains Mono',
   'Roboto Mono',
@@ -16,7 +16,7 @@ const MONACO_FONT_FAMILY_BASE = [
 ]
 
 if (OS === 'windows') {
-  MONACO_FONT_FAMILY_BASE.push('twemoji mozilla')
+  EDITOR_FONT_FAMILY_BASE.push('twemoji mozilla')
 }
 
-export const MONACO_FONT_FAMILY = MONACO_FONT_FAMILY_BASE.join(', ')
+export const EDITOR_FONT_FAMILY = EDITOR_FONT_FAMILY_BASE.join(', ')

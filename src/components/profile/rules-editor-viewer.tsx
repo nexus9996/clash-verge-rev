@@ -30,15 +30,15 @@ import {
 import { useTranslation } from 'react-i18next'
 
 import { BaseSearchBox, Switch } from '@/components/base'
-import { MonacoEditor } from '@/components/base/monaco-editor'
+import {
+  CodeMirrorEditor,
+  type CodeMirrorHandle,
+} from '@/components/base/codemirror'
 import { RuleItem } from '@/components/profile/rule-item'
 import { readProfileFile, saveProfileFile } from '@/services/cmds'
 import { mutate } from '@/services/mutate'
 import { showNotice } from '@/services/notice-service'
-import { useThemeMode } from '@/services/states'
 import type { TranslationKey } from '@/types/generated/i18n-keys'
-import type { MonacoEditorInstance } from '@/types/monaco'
-import { MONACO_FONT_FAMILY } from '@/utils/font-family'
 import getSystem from '@/utils/get-system'
 import { isValidIpCidr } from '@/utils/network-cidr'
 import { parseYamlSafe } from '@/utils/yaml'
@@ -261,9 +261,8 @@ export const RulesEditorViewer = (props: Props) => {
   const { groupsUid, mergeUid, profileUid, property, open, onClose, onSave } =
     props
   const { t } = useTranslation()
-  const themeMode = useThemeMode()
 
-  const editorRef = useRef<MonacoEditorInstance | null>(null)
+  const editorRef = useRef<CodeMirrorHandle | null>(null)
 
   const [prevData, setPrevData] = useState('')
   const [currData, setCurrData] = useState('')
@@ -554,13 +553,6 @@ export const RulesEditorViewer = (props: Props) => {
     fetchProfile()
   }, [fetchContent, fetchProfile, open])
 
-  useEffect(() => {
-    return () => {
-      editorRef.current?.dispose()
-      editorRef.current = null
-    }
-  }, [])
-
   const validateRule = () => {
     if ((ruleType.required ?? true) && !ruleContent) {
       throw new Error(
@@ -804,33 +796,14 @@ export const RulesEditorViewer = (props: Props) => {
             </List>
           </>
         ) : (
-          <MonacoEditor
+          <CodeMirrorEditor
             height="100%"
             language="yaml"
             value={currData}
-            theme={themeMode === 'light' ? 'light' : 'vs-dark'}
-            onMount={(editorInstance) => {
-              editorRef.current = editorInstance
+            onChange={(value) => setCurrData(value)}
+            onMount={(handle) => {
+              editorRef.current = handle
             }}
-            options={{
-              tabSize: 2, // 根据语言类型设置缩进大小
-              minimap: {
-                enabled: document.documentElement.clientWidth >= 1500, // 超过一定宽度显示minimap滚动条
-              },
-              mouseWheelZoom: true, // 按住Ctrl滚轮调节缩放比例
-              quickSuggestions: {
-                strings: true, // 字符串类型的建议
-                comments: true, // 注释类型的建议
-                other: true, // 其他类型的建议
-              },
-              padding: {
-                top: 33, // 顶部padding防止遮挡snippets
-              },
-              fontFamily: MONACO_FONT_FAMILY,
-              fontLigatures: false, // 连字符
-              smoothScrolling: true, // 平滑滚动
-            }}
-            onChange={(value) => setCurrData(value ?? '')}
           />
         )}
       </DialogContent>

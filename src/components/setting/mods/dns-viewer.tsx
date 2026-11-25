@@ -16,11 +16,14 @@ import {
 import { useLockFn } from 'ahooks'
 import * as yaml from 'js-yaml'
 import type { Ref } from 'react'
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
+import { useCallback, useReducer, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { BaseDialog, type DialogRef, Switch } from '@/components/base'
-import { MonacoEditor } from '@/components/base/monaco-editor'
+import {
+  CodeMirrorEditor,
+  type CodeMirrorHandle,
+} from '@/components/base/codemirror'
 import { useClash } from '@/hooks/use-clash'
 import { useProfiles } from '@/hooks/use-profiles'
 import { useVerge } from '@/hooks/use-verge'
@@ -32,9 +35,6 @@ import {
 } from '@/services/cmds'
 import { mutate } from '@/services/mutate'
 import { showNotice } from '@/services/notice-service'
-import { useThemeMode } from '@/services/states'
-import type { MonacoEditorInstance } from '@/types/monaco'
-import { MONACO_FONT_FAMILY } from '@/utils/font-family'
 
 import { useSettingDialog } from '../settings-search-context'
 
@@ -58,25 +58,6 @@ const Item = styled(ListItem)(() => ({
   },
 }))
 
-// Static editor settings; a per-render object would re-trigger Monaco's
-// updateOptions and listener resubscription on every keystroke. The minimap
-// depends on the live window width and is applied at editor mount instead.
-const MONACO_OPTIONS = {
-  tabSize: 2,
-  mouseWheelZoom: true,
-  quickSuggestions: {
-    strings: true,
-    comments: true,
-    other: true,
-  },
-  padding: {
-    top: 33,
-  },
-  fontFamily: MONACO_FONT_FAMILY,
-  fontLigatures: false,
-  smoothScrolling: true,
-} as const
-
 export function DnsViewer({ ref }: { ref?: Ref<DialogRef> }) {
   const { t } = useTranslation()
   const { mutateClash } = useClash()
@@ -87,12 +68,11 @@ export function DnsViewer({ ref }: { ref?: Ref<DialogRef> }) {
       verge?.enable_dns_settings ??
       false)
     : false
-  const themeMode = useThemeMode()
 
   const [open, setOpen] = useState(false)
   const [initializing, setInitializing] = useState(false)
   const [visualization, setVisualization] = useState(true)
-  const editorRef = useRef<MonacoEditorInstance | null>(null)
+  const editorRef = useRef<CodeMirrorHandle | null>(null)
   const [values, setValues] = useState<DnsFormValues>(DEFAULT_FORM_VALUES)
 
   // Prevent YAML-to-form sync before configuration loads.
@@ -194,13 +174,6 @@ export function DnsViewer({ ref }: { ref?: Ref<DialogRef> }) {
       showNotice.error('settings.modals.dns.errors.invalidYaml')
     }
   }, [yamlContent, updateValuesFromConfig])
-
-  useEffect(() => {
-    return () => {
-      editorRef.current?.dispose()
-      editorRef.current = null
-    }
-  }, [])
 
   const initDnsConfig = useCallback(async () => {
     setInitializing(true)
@@ -309,22 +282,6 @@ export function DnsViewer({ ref }: { ref?: Ref<DialogRef> }) {
       showNotice.error('settings.modals.dns.messages.configError', err)
     }
   })
-
-  const handleYamlChange = useCallback((value?: string) => {
-    setYamlContent(value || '')
-  }, [])
-
-  const handleEditorMount = useCallback(
-    (editorInstance: MonacoEditorInstance) => {
-      editorRef.current = editorInstance
-      editorInstance.updateOptions({
-        minimap: {
-          enabled: document.documentElement.clientWidth >= 1500,
-        },
-      })
-    },
-    [],
-  )
 
   const handleChange = (field: string) => (event: any) => {
     const value =
@@ -848,15 +805,15 @@ export function DnsViewer({ ref }: { ref?: Ref<DialogRef> }) {
           </Item>
         </List>
       ) : (
-        <MonacoEditor
+        <CodeMirrorEditor
           height="100vh"
           language="yaml"
-          value={yamlContent}
-          theme={themeMode === 'light' ? 'light' : 'vs-dark'}
           className="flex-grow"
-          onMount={handleEditorMount}
-          options={MONACO_OPTIONS}
-          onChange={handleYamlChange}
+          value={yamlContent}
+          onChange={(value) => setYamlContent(value)}
+          onMount={(handle) => {
+            editorRef.current = handle
+          }}
         />
       )}
     </BaseDialog>

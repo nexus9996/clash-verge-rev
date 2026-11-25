@@ -29,7 +29,7 @@ import { useSetThemeMode, useThemeMode } from '@/services/states'
 
 const CSS_INJECTION_SCOPE_ROOT = '[data-css-injection-root]'
 const CSS_INJECTION_SCOPE_LIMIT =
-  ':is(.monaco-editor .view-lines, .monaco-editor .view-line, .monaco-editor .margin, .monaco-editor .margin-view-overlays, .monaco-editor .view-overlays, .monaco-editor [class^="mtk"], .monaco-editor [class*=" mtk"])'
+  ':is(.cm-editor .cm-content, .cm-editor .cm-line, .cm-editor .cm-gutters, .cm-editor .cm-gutter, .cm-editor .cm-activeLine, .cm-editor .cm-activeLineGutter, .cm-editor [class^="ͼ"], .cm-editor [class*=" ͼ"])'
 const TOP_LEVEL_AT_RULES = [
   '@charset',
   '@import',
