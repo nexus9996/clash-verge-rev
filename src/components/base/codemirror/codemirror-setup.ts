@@ -36,6 +36,7 @@ import {
   rectangularSelection,
 } from '@codemirror/view'
 
+import { yamlCompletion } from './yaml-completion'
 import { yamlLinter } from './yaml-linter'
 
 export type EditorLanguage = 'yaml' | 'javascript' | 'css'
@@ -43,7 +44,7 @@ export type EditorLanguage = 'yaml' | 'javascript' | 'css'
 const languageSupport = (language: EditorLanguage): Extension => {
   if (language === 'javascript') return javascript({ jsx: true })
   if (language === 'css') return css()
-  return [yaml() as LanguageSupport, yamlLinter]
+  return [yaml() as LanguageSupport, yamlLinter, yamlCompletion]
 }
 
 export interface EditorSetupOptions {

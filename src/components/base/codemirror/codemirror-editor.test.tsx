@@ -4,6 +4,8 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 
+import { startCompletion } from '@codemirror/autocomplete'
+
 import { CodeMirrorEditor, type CodeMirrorHandle } from '.'
 
 ;(
@@ -100,6 +102,28 @@ test('a read-only editor keeps its document', () => {
 
   expect(document.querySelector('.cm-editor')).not.toBeNull()
   expect(handle()!.getValue()).toBe('locked')
+})
+
+test('opens schema completions for a proxy type', async () => {
+  const doc = 'proxies:\n  - name: a\n    type: '
+  const handle = mountEditor({ value: doc, language: 'yaml' })
+
+  // Park the cursor at the end of the value being typed, then ask for completions.
+  act(() => {
+    const view = handle()!.view
+    view.dispatch({ selection: { anchor: view.state.doc.length } })
+    startCompletion(view)
+  })
+
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  })
+
+  const options = Array.from(
+    document.querySelectorAll('.cm-tooltip-autocomplete .cm-completionLabel'),
+  ).map((node) => node.textContent)
+
+  expect(options).toEqual(expect.arrayContaining(['ss', 'vmess', 'trojan']))
 })
 
 test('reports a YAML parse error as a lint marker', async () => {

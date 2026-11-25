@@ -6,6 +6,8 @@ import { createEditorExtensions } from './codemirror-setup'
 import { createEditorTheme } from './codemirror-theme'
 
 export interface CodeMirrorHandle {
+  /** The live view, for commands and lifecycle work the props do not cover. */
+  view: EditorView
   focus: () => void
   /** Replaces the selection, or inserts at the cursor when there is none. */
   insertText: (text: string) => void
@@ -22,6 +24,7 @@ export interface CodeMirrorSetup {
 }
 
 export const createEditorHandle = (view: EditorView): CodeMirrorHandle => ({
+  view,
   focus: () => view.focus(),
   insertText: (text: string) => {
     view.dispatch(view.state.replaceSelection(text), {
