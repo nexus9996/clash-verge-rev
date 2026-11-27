@@ -1326,7 +1326,6 @@ export interface TranslationResources {
           }
           messages: {
             available: string
-            breakChangeError: string
           }
           restart: {
             body: string

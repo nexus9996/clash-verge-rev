@@ -314,7 +314,10 @@ export type DnsOverrideOutcome =
   | { status: 'applied' }
   | { status: 'confirmation_required'; source: string }
 
-/**  Same wire shape as the updater plugin's JS `DownloadEvent`. */
+/**
+ *  Same wire shape as the updater plugin's JS `DownloadEvent`, plus `Installing` when the
+ *  install starts.
+ */
 export type DownloadEvent =
   | {
       event: 'Started'
@@ -329,6 +332,7 @@ export type DownloadEvent =
       }
     }
   | { event: 'Finished' }
+  | { event: 'Installing' }
 
 export type ExternalControllerSettings = {
   enabled: boolean
@@ -674,7 +678,6 @@ export type NetworkInterfaceView = {
 }
 
 export type NoticeStatus =
-  | 'info'
   | 'import_sub_url::ok'
   | 'import_sub_url::error'
   | 'set_config::error'

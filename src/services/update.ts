@@ -72,7 +72,8 @@ const resolveRemoteVersion = (update: UpdateInfo): string | null => {
 
 const localVersionNormalized = normalizeVersion(appVersion)
 
-export const checkUpdateSafe = async (): Promise<Update | null> => {
+// Checks through the backend so the selected update channel applies server-side.
+export const checkForUpdate = async (): Promise<Update | null> => {
   const result = await checkUpdateAvailable()
   if (!result) return null
 
