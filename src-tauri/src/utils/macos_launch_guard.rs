@@ -92,7 +92,9 @@ fn current_user_home() -> anyhow::Result<PathBuf> {
     const DEFAULT_BUFFER_SIZE: usize = 16 * 1024;
     const MAX_BUFFER_SIZE: usize = 1024 * 1024;
 
+    // SAFETY: geteuid takes no arguments and has no failure mode.
     let uid = unsafe { libc::geteuid() };
+    // SAFETY: a valid `sysconf` name only reads a process limit; -1 means "query at runtime".
     let configured_size = unsafe { libc::sysconf(libc::_SC_GETPW_R_SIZE_MAX) };
     let mut buffer_size = if configured_size > 0 {
         usize::try_from(configured_size).unwrap_or(DEFAULT_BUFFER_SIZE)
@@ -117,6 +119,8 @@ fn current_user_home() -> anyhow::Result<PathBuf> {
             let mut passwd = std::mem::MaybeUninit::<libc::passwd>::zeroed();
             let mut result = std::ptr::null_mut();
             let mut buffer = vec![0_u8; buffer_size];
+            // SAFETY: `passwd` and `buffer` are writable for their sizes, and `result` is a
+            // valid out-pointer that the call overwrites.
             let code = unsafe {
                 libc::getpwuid_r(
                     uid,
@@ -141,12 +145,14 @@ fn current_user_home() -> anyhow::Result<PathBuf> {
                 )));
             }
 
+            // SAFETY: a zero return means `getpwuid_r` initialized `passwd` in place.
             let passwd = unsafe { passwd.assume_init() };
             if passwd.pw_dir.is_null() {
                 return Err(RetryError::Stop(anyhow::anyhow!(
                     "effective user {uid} has no home directory"
                 )));
             }
+            // SAFETY: `pw_dir` is non-null and points into `buffer`, which outlives the borrow.
             let home = unsafe { CStr::from_ptr(passwd.pw_dir) };
             if home.to_bytes().is_empty() {
                 return Err(RetryError::Stop(anyhow::anyhow!(
@@ -325,6 +331,7 @@ fn path_is_writable(path: &Path) -> bool {
     let Ok(path) = std::ffi::CString::new(path.as_os_str().as_bytes()) else {
         return false;
     };
+    // SAFETY: `path` is a live NUL-terminated `CString`; `access` only reads it.
     unsafe { libc::access(path.as_ptr(), libc::W_OK) == 0 }
 }
 
@@ -483,10 +490,12 @@ mod tests {
     #[test]
     fn current_home_matches_effective_user_database_entry() -> anyhow::Result<()> {
         let home = current_user_home()?;
+        // SAFETY: `getpwuid` returns libc's static record and `geteuid` has no failure mode.
         let passwd = unsafe { libc::getpwuid(libc::geteuid()) };
         if passwd.is_null() {
             anyhow::bail!("effective user has no password database entry");
         }
+        // SAFETY: the record above was checked non-null, and `pw_dir` points into libc's static record.
         let expected = unsafe { CStr::from_ptr((*passwd).pw_dir) };
         assert_eq!(home.as_os_str().as_bytes(), expected.to_bytes());
         Ok(())

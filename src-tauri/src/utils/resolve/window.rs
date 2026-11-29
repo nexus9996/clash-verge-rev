@@ -189,6 +189,7 @@ fn keep_window_on_active_space(window: &WebviewWindow) {
                 return;
             }
         };
+        // SAFETY: `run_on_main_thread` keeps the cloned window alive, and AppKit owns the pointer it returned.
         let Some(ns_window) = (unsafe { pointer.as_ref() }) else {
             logging!(warn, Type::Window, "原生窗口句柄为空，跳过桌面跟随设置");
             return;

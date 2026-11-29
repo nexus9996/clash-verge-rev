@@ -178,7 +178,9 @@ fn init_silent_updater() {
 
     let app_handle = Handle::app_handle();
     let app_handle = app_handle.clone();
-    tokio::spawn(async move {
+    // Spawned through `AsyncHandler` like every other background task, so a panic reports the
+    // caller's location instead of a bare runtime frame.
+    AsyncHandler::spawn(move || async move {
         SilentUpdater::global().start_background_check(app_handle).await;
     });
 

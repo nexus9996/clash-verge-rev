@@ -112,6 +112,7 @@ impl Platform {
 #[inline]
 fn is_binary_admin() -> bool {
     #[cfg(not(windows))]
+    // SAFETY: geteuid takes no arguments and has no failure mode.
     unsafe {
         libc::geteuid() == 0
     }
@@ -124,6 +125,7 @@ fn is_binary_admin() -> bool {
 #[inline]
 #[cfg(unix)]
 pub fn current_gid() -> u32 {
+    // SAFETY: getgid takes no arguments and has no failure mode.
     unsafe { libc::getgid() }
 }
 

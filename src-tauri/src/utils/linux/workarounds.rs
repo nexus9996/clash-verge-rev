@@ -12,6 +12,9 @@ pub fn apply_nvidia_dmabuf_renderer_workaround() {
     }
 
     if has_nvidia_gpu() {
+        // SAFETY: `set_var` is unsafe only when another thread could read the environment at the
+        // same time. This runs on the startup thread before the Tauri builder creates a window,
+        // and WebKit reads `WEBKIT_DISABLE_DMABUF_RENDERER` when it later creates the webview.
         unsafe {
             std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
         }
@@ -40,6 +43,8 @@ pub fn apply_wayland_webkit_fix() {
     if let Some(v) = version
         && v.trim() <= "1.23.0"
     {
+        // SAFETY: same startup-thread contract as `apply_nvidia_dmabuf_renderer_workaround`; no
+        // runtime task reads the environment while this runs.
         unsafe {
             env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
         }

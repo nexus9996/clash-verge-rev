@@ -11,7 +11,9 @@ pub(crate) fn current_owner_credentials() -> Result<OwnerCredentials> {
 pub(crate) fn current_owner_identity() -> Result<OwnerIdentity> {
     #[cfg(unix)]
     return Ok(OwnerIdentity::Unix {
+        // SAFETY: geteuid takes no arguments and has no failure mode.
         uid: unsafe { libc::geteuid() },
+        // SAFETY: getegid takes no arguments and has no failure mode.
         gid: unsafe { libc::getegid() },
     });
 
@@ -129,22 +131,26 @@ mod windows_owner {
 
     pub(crate) fn current_sid() -> Result<String> {
         let mut token = std::ptr::null_mut();
+        // SAFETY: `token` is a valid out-parameter, and the handle it returns is owned by `OwnedHandle` below.
         if unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) } == 0 {
             return Err(std::io::Error::last_os_error()).context("failed to open process token");
         }
         let token = OwnedHandle(token);
 
         let mut required = 0_u32;
+        // SAFETY: a null buffer with size 0 is the documented way to ask for the required size.
         unsafe { GetTokenInformation(token.0, TokenUser, std::ptr::null_mut(), 0, &mut required) };
         if required == 0 {
             return Err(std::io::Error::last_os_error()).context("failed to size process SID buffer");
         }
         let words = (required as usize).div_ceil(std::mem::size_of::<usize>());
         let mut buffer = vec![0_usize; words];
+        // SAFETY: `buffer` is writable for `required` bytes, the size the sizing call reported.
         if unsafe { GetTokenInformation(token.0, TokenUser, buffer.as_mut_ptr().cast(), required, &mut required) } == 0
         {
             return Err(std::io::Error::last_os_error()).context("failed to read process SID");
         }
+        // SAFETY: the buffer was filled with a `TOKEN_USER` by the call above, and the `usize` allocation keeps it aligned.
         let token_user = unsafe { &*buffer.as_ptr().cast::<TOKEN_USER>() };
         sid_to_string(token_user.User.Sid)
     }
@@ -154,6 +160,7 @@ mod windows_owner {
         let mut sid_size = 0;
         let mut domain_len = 0;
         let mut account_type = 0;
+        // SAFETY: null SID/domain buffers with zero sizes ask only for the required lengths.
         unsafe {
             LookupAccountNameW(
                 std::ptr::null(),
@@ -165,11 +172,13 @@ mod windows_owner {
                 &mut account_type,
             );
         }
+        // SAFETY: reads the calling thread's last-error value; no arguments and no failure mode.
         if unsafe { GetLastError() } != ERROR_INSUFFICIENT_BUFFER {
             return Err(std::io::Error::last_os_error()).context("failed to size account SID buffer");
         }
         let mut sid = vec![0_usize; (sid_size as usize).div_ceil(std::mem::size_of::<usize>())];
         let mut domain = vec![0_u16; domain_len as usize];
+        // SAFETY: `sid` and `domain` are writable for exactly the lengths the sizing call reported.
         if unsafe {
             LookupAccountNameW(
                 std::ptr::null(),
@@ -196,6 +205,7 @@ mod windows_owner {
             bInheritHandle: 0,
         };
         let wide = wide_path(&token_path)?;
+        // SAFETY: `wide` is NUL-terminated, `attributes` outlives the call, and the handle is checked against `INVALID_HANDLE_VALUE`.
         let handle = unsafe {
             CreateFileW(
                 wide.as_ptr(),
@@ -209,6 +219,7 @@ mod windows_owner {
         };
 
         if handle != INVALID_HANDLE_VALUE {
+            // SAFETY: the handle came back valid from `CreateFileW` and ownership moves into `file`.
             let mut file = unsafe { std::fs::File::from_raw_handle(handle) };
             let mut token = [0_u8; TOKEN_BYTES];
             getrandom::fill(&mut token).context("failed to generate owner token")?;
@@ -216,10 +227,12 @@ mod windows_owner {
             file.sync_all().context("failed to flush owner token")?;
             return Ok(encode_token(&token));
         }
+        // SAFETY: reads the calling thread's last-error value; no arguments and no failure mode.
         if unsafe { GetLastError() } != ERROR_FILE_EXISTS {
             return Err(std::io::Error::last_os_error()).context("failed to create owner token");
         }
 
+        // SAFETY: `wide` is NUL-terminated, a null security descriptor means "default", and the handle is checked below.
         let handle = unsafe {
             CreateFileW(
                 wide.as_ptr(),
@@ -234,6 +247,7 @@ mod windows_owner {
         if handle == INVALID_HANDLE_VALUE {
             return Err(std::io::Error::last_os_error()).context("failed to open owner token");
         }
+        // SAFETY: the handle was checked against `INVALID_HANDLE_VALUE` and ownership moves into `file`.
         let mut file = unsafe { std::fs::File::from_raw_handle(handle) };
         validate_token_file(&file, descriptor.owner()?)?;
         descriptor.apply_dacl(file.as_raw_handle())?;
@@ -266,6 +280,7 @@ mod windows_owner {
             bInheritHandle: 0,
         };
         let wide = wide_path(path)?;
+        // SAFETY: `wide` is NUL-terminated, and the handle is checked against `INVALID_HANDLE_VALUE` right after.
         let handle = unsafe {
             CreateFileW(
                 wide.as_ptr(),
@@ -281,12 +296,15 @@ mod windows_owner {
         if handle == INVALID_HANDLE_VALUE {
             return Err(std::io::Error::last_os_error()).context("failed to open current-user lock file");
         }
+        // SAFETY: the handle was checked against `INVALID_HANDLE_VALUE` and ownership moves into `file`.
         let file = unsafe { std::fs::File::from_raw_handle(handle) };
         let mut information = BY_HANDLE_FILE_INFORMATION::default();
+        // SAFETY: `information` is a valid out-struct and `file` keeps the handle open for the call.
         if unsafe { GetFileInformationByHandle(file.as_raw_handle(), &mut information) } == 0 {
             return Err(std::io::Error::last_os_error()).context("failed to inspect current-user lock file");
         }
         if information.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT) != 0
+            // SAFETY: `file` keeps the handle open for the call.
             || unsafe { GetFileType(file.as_raw_handle()) } != FILE_TYPE_DISK
             || information.nNumberOfLinks != 1
         {
@@ -309,6 +327,7 @@ mod windows_owner {
             bInheritHandle: 0,
         };
         let wide = wide_path(path)?;
+        // SAFETY: `wide` is NUL-terminated, `attributes` outlives the call, and the handle is checked below.
         let handle = unsafe {
             CreateFileW(
                 wide.as_ptr(),
@@ -323,6 +342,7 @@ mod windows_owner {
         if handle == INVALID_HANDLE_VALUE {
             return Err(std::io::Error::last_os_error()).context("failed to create private current-user file");
         }
+        // SAFETY: the handle was checked against `INVALID_HANDLE_VALUE` and ownership moves into `file`.
         let file = unsafe { std::fs::File::from_raw_handle(handle) };
         validate_private_file(&file, descriptor.owner()?)?;
         Ok(file)
@@ -330,6 +350,7 @@ mod windows_owner {
 
     fn open_file(path: &Path) -> Result<std::fs::File> {
         let wide = wide_path(path)?;
+        // SAFETY: `wide` is NUL-terminated, a null security descriptor means "default", and the handle is checked below.
         let handle = unsafe {
             CreateFileW(
                 wide.as_ptr(),
@@ -344,16 +365,19 @@ mod windows_owner {
         if handle == INVALID_HANDLE_VALUE {
             return Err(std::io::Error::last_os_error()).context("failed to open private current-user file");
         }
+        // SAFETY: the handle was checked against `INVALID_HANDLE_VALUE` and ownership moves into the returned `File`.
         Ok(unsafe { std::fs::File::from_raw_handle(handle) })
     }
 
     fn validate_private_file(file: &std::fs::File, expected_owner: PSID) -> Result<()> {
         let handle = file.as_raw_handle();
         let mut information = BY_HANDLE_FILE_INFORMATION::default();
+        // SAFETY: `information` is a valid out-struct and `file` keeps the handle open for the call.
         if unsafe { GetFileInformationByHandle(handle, &mut information) } == 0 {
             return Err(std::io::Error::last_os_error()).context("failed to inspect private file metadata");
         }
         if information.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT) != 0
+            // SAFETY: `file` keeps the handle open for the call.
             || unsafe { GetFileType(handle) } != FILE_TYPE_DISK
         {
             bail!("current-user file is not an ordinary file");
@@ -362,6 +386,7 @@ mod windows_owner {
         let mut owner = std::ptr::null_mut();
         let mut dacl: *mut ACL = std::ptr::null_mut();
         let mut security = std::ptr::null_mut();
+        // SAFETY: all out-parameters are valid, and the returned descriptor is owned by the `LocalSecurityDescriptor` guard.
         let status = unsafe {
             GetSecurityInfo(
                 handle,
@@ -378,11 +403,13 @@ mod windows_owner {
             bail!("failed to inspect private file security: Windows error {status}");
         }
         let security = LocalSecurityDescriptor(security);
+        // SAFETY: both SIDs are non-null: `owner` comes from the call above and `expected_owner` is the caller's.
         if owner.is_null() || unsafe { EqualSid(owner, expected_owner) } == 0 || dacl.is_null() {
             bail!("current-user file owner or DACL is invalid");
         }
         let mut control = 0_u16;
         let mut revision = 0_u32;
+        // SAFETY: `security` is the live descriptor from `GetSecurityInfo`, and both out-parameters are valid.
         if unsafe { GetSecurityDescriptorControl(security.0, &mut control, &mut revision) } == 0
             || control & SE_DACL_PROTECTED == 0
         {
@@ -392,29 +419,37 @@ mod windows_owner {
         let mut owner_ace = false;
         let mut system_ace = false;
         let mut administrators_ace = false;
+        // SAFETY: `dacl` is non-null and owned by the live `security` descriptor above.
         for index in 0..unsafe { (*dacl).AceCount } as u32 {
             let mut ace = std::ptr::null_mut();
+            // SAFETY: `dacl` is live, `index` is below `AceCount`, and `ace` is a valid out-pointer.
             if unsafe { GetAce(dacl, index, &mut ace) } == 0 || ace.is_null() {
                 bail!("current-user file DACL could not be inspected");
             }
+            // SAFETY: `GetAce` returned a non-null ACE whose header was already read, so the concrete type fits.
             let allowed = unsafe { &*ace.cast::<ACCESS_ALLOWED_ACE>() };
             if allowed.Header.AceType != ACCESS_ALLOWED_ACE_TYPE || allowed.Mask & FILE_ALL_ACCESS != FILE_ALL_ACCESS {
                 bail!("current-user file DACL contains an unexpected ACE");
             }
             let ace_sid = std::ptr::addr_of!(allowed.SidStart).cast_mut().cast::<c_void>();
+            // SAFETY: `ace_sid` points into the ACE inspected above and is non-null.
             if unsafe { IsValidSid(ace_sid) } == 0 {
                 bail!("current-user file DACL contains an invalid SID");
             }
+            // SAFETY: `ace_sid` was validated by `IsValidSid` above and `expected_owner` is the caller's SID.
             if unsafe { EqualSid(ace_sid, expected_owner) } != 0 {
                 owner_ace = true;
+            // SAFETY: `ace_sid` was validated by `IsValidSid` above.
             } else if unsafe { IsWellKnownSid(ace_sid, WinLocalSystemSid) } != 0 {
                 system_ace = true;
+            // SAFETY: `ace_sid` was validated by `IsValidSid` above.
             } else if unsafe { IsWellKnownSid(ace_sid, WinBuiltinAdministratorsSid) } != 0 {
                 administrators_ace = true;
             } else {
                 bail!("current-user file DACL grants access to another SID");
             }
         }
+        // SAFETY: `dacl` is still the live descriptor from `GetSecurityInfo`.
         if unsafe { (*dacl).AceCount } != 3 || !owner_ace || !system_ace || !administrators_ace {
             bail!("current-user file DACL is missing a required principal");
         }
@@ -424,10 +459,12 @@ mod windows_owner {
     fn validate_token_file(file: &std::fs::File, expected_owner: PSID) -> Result<()> {
         let handle = file.as_raw_handle();
         let mut information = BY_HANDLE_FILE_INFORMATION::default();
+        // SAFETY: `information` is a valid out-struct and `file` keeps the handle open for the call.
         if unsafe { GetFileInformationByHandle(handle, &mut information) } == 0 {
             return Err(std::io::Error::last_os_error()).context("failed to inspect owner token metadata");
         }
         if information.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT) != 0
+            // SAFETY: `file` keeps the handle open for the call.
             || unsafe { GetFileType(handle) } != FILE_TYPE_DISK
             || information.nFileSizeHigh != 0
             || information.nFileSizeLow != TOKEN_BYTES as u32
@@ -437,6 +474,7 @@ mod windows_owner {
 
         let mut owner = std::ptr::null_mut();
         let mut security = std::ptr::null_mut();
+        // SAFETY: all out-parameters are valid, and the returned descriptor is owned by the `security` guard below.
         let status = unsafe {
             GetSecurityInfo(
                 handle,
@@ -453,6 +491,7 @@ mod windows_owner {
             bail!("failed to inspect owner token security: Windows error {status}");
         }
         let security = LocalSecurityDescriptor(security);
+        // SAFETY: `owner` was checked non-null and `expected_owner` is the caller's SID.
         if owner.is_null() || unsafe { EqualSid(owner, expected_owner) } == 0 {
             bail!("owner token belongs to a different Windows user");
         }
@@ -607,6 +646,7 @@ mod windows_owner {
 
     fn take_directory_ownership(path: &Path, expected: PSID) -> Result<()> {
         let directory = open_no_reparse(path, true, WRITE_OWNER)?;
+        // SAFETY: `directory` keeps the handle open and `expected` is a SID owned by the caller.
         let status = unsafe {
             SetSecurityInfo(
                 directory.as_raw_handle(),
@@ -628,6 +668,7 @@ mod windows_owner {
     fn owner_matches(directory: &std::fs::File, expected: PSID) -> Result<bool> {
         let mut owner = std::ptr::null_mut();
         let mut security = std::ptr::null_mut();
+        // SAFETY: all out-parameters are valid, and the returned descriptor is owned by the `security` guard below.
         let status = unsafe {
             GetSecurityInfo(
                 directory.as_raw_handle(),
@@ -644,6 +685,7 @@ mod windows_owner {
             bail!("failed to inspect the application data root owner: Windows error {status}");
         }
         let security = LocalSecurityDescriptor(security);
+        // SAFETY: `owner` was checked non-null and `expected` is a live SID.
         let matches = !owner.is_null() && unsafe { EqualSid(owner, expected) } != 0;
         drop(security);
         Ok(matches)
@@ -651,6 +693,7 @@ mod windows_owner {
 
     fn open_no_reparse(path: &Path, directory: bool, access: u32) -> Result<std::fs::File> {
         let wide = wide_path(path)?;
+        // SAFETY: `wide` is NUL-terminated, a null security descriptor means "default", and the handle is checked below.
         let handle = unsafe {
             CreateFileW(
                 wide.as_ptr(),
@@ -665,9 +708,11 @@ mod windows_owner {
         if handle == INVALID_HANDLE_VALUE {
             return Err(std::io::Error::last_os_error()).with_context(|| format!("failed to open {path:?}"));
         }
+        // SAFETY: the handle was checked against `INVALID_HANDLE_VALUE` and ownership moves into `file`.
         let file = unsafe { std::fs::File::from_raw_handle(handle) };
 
         let mut information = BY_HANDLE_FILE_INFORMATION::default();
+        // SAFETY: `information` is a valid out-struct and `file` keeps the handle open for the call.
         if unsafe { GetFileInformationByHandle(file.as_raw_handle(), &mut information) } == 0 {
             return Err(std::io::Error::last_os_error()).with_context(|| format!("failed to inspect {path:?}"));
         }
@@ -681,11 +726,14 @@ mod windows_owner {
 
     fn sid_to_string(sid: PSID) -> Result<String> {
         let mut value = std::ptr::null_mut();
+        // SAFETY: `value` is a valid out-pointer, and the returned string is freed by `LocalWideString`.
         if unsafe { ConvertSidToStringSidW(sid, &mut value) } == 0 || value.is_null() {
             return Err(std::io::Error::last_os_error()).context("failed to format Windows SID");
         }
         let value = LocalWideString(value);
+        // SAFETY: the string is NUL-terminated, so the scan stays inside its allocation.
         let length = (0..).take_while(|index| unsafe { *value.0.add(*index) } != 0).count();
+        // SAFETY: `value.0` holds at least `length` initialized UTF-16 units before the NUL found above.
         String::from_utf16(unsafe { std::slice::from_raw_parts(value.0, length) })
             .context("Windows SID is not valid UTF-16")
     }
@@ -713,6 +761,7 @@ mod windows_owner {
     impl Drop for OwnedHandle {
         fn drop(&mut self) {
             if !self.0.is_null() && self.0 != INVALID_HANDLE_VALUE {
+                // SAFETY: `OwnedHandle` frees the handle exactly once and it is never used after this drop.
                 unsafe { CloseHandle(self.0) };
             }
         }
@@ -723,6 +772,7 @@ mod windows_owner {
     impl Drop for LocalWideString {
         fn drop(&mut self) {
             if !self.0.is_null() {
+                // SAFETY: `LocalWideString` frees the `LocalAlloc` pointer exactly once.
                 unsafe { LocalFree(self.0.cast()) };
             }
         }
@@ -736,6 +786,7 @@ mod windows_owner {
             let mut wide: Vec<u16> = sddl.encode_utf16().collect();
             wide.push(0);
             let mut descriptor = std::ptr::null_mut();
+            // SAFETY: `wide` is a NUL-terminated SDDL string, and the out-pointer is checked against null.
             if unsafe {
                 ConvertStringSecurityDescriptorToSecurityDescriptorW(
                     wide.as_ptr(),
@@ -754,6 +805,7 @@ mod windows_owner {
         fn owner(&self) -> Result<PSID> {
             let mut owner = std::ptr::null_mut();
             let mut defaulted = 0;
+            // SAFETY: `self.0` is the descriptor owned by this guard, and both out-parameters are valid.
             if unsafe { GetSecurityDescriptorOwner(self.0, &mut owner, &mut defaulted) } == 0 || owner.is_null() {
                 return Err(std::io::Error::last_os_error()).context("failed to read token descriptor owner");
             }
@@ -764,12 +816,14 @@ mod windows_owner {
             let mut present = 0;
             let mut defaulted = 0;
             let mut dacl = std::ptr::null_mut();
+            // SAFETY: `self.0` is the descriptor owned by this guard, and all out-parameters are valid.
             if unsafe { GetSecurityDescriptorDacl(self.0, &mut present, &mut dacl, &mut defaulted) } == 0
                 || present == 0
                 || dacl.is_null()
             {
                 return Err(std::io::Error::last_os_error()).context("failed to read token descriptor DACL");
             }
+            // SAFETY: the descriptor and the file handle are both live for the call.
             let status = unsafe {
                 SetSecurityInfo(
                     handle,
@@ -791,6 +845,7 @@ mod windows_owner {
     impl Drop for LocalSecurityDescriptor {
         fn drop(&mut self) {
             if !self.0.is_null() {
+                // SAFETY: `LocalSecurityDescriptor` frees the `LocalAlloc` pointer exactly once.
                 unsafe { LocalFree(self.0) };
             }
         }
@@ -812,7 +867,9 @@ mod tests {
         assert_eq!(
             credentials.identity,
             OwnerIdentity::Unix {
+                // SAFETY: geteuid takes no arguments and has no failure mode.
                 uid: unsafe { libc::geteuid() },
+                // SAFETY: getegid takes no arguments and has no failure mode.
                 gid: unsafe { libc::getegid() },
             }
         );

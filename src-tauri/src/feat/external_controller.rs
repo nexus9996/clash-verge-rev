@@ -14,7 +14,7 @@ use crate::{
 };
 use anyhow::{Context as _, Result, ensure};
 use clash_verge_draft::{Draft, DraftTransaction};
-use clash_verge_logging::{Type, logging};
+use clash_verge_logging::{Type, logging, logging_error};
 use serde::{Deserialize, Serialize};
 use serde_yaml_ng::Mapping;
 use std::net::SocketAddr;
@@ -147,7 +147,8 @@ pub async fn save_external_controller(settings: ExternalControllerSettings) -> R
 async fn restore_external_controller(snapshots: &[FileSnapshot], previous_mode: RunningMode) -> Result<()> {
     let file_result = restore_files(snapshots).await;
     if file_result.is_err() {
-        let _ = Config::generate_file().await;
+        // Same recovery step as the listener rollback: a silent failure would hide a second fault.
+        logging_error!(Type::Config, Config::generate_file().await);
     }
     if matches!(previous_mode, RunningMode::Service) {
         // A rejected start marks the service unavailable even when the helper is still healthy.

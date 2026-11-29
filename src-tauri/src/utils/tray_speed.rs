@@ -42,6 +42,8 @@ fn format_tray_speed(up: u64, down: u64) -> String {
 }
 
 fn build_attributes(button_height: f64) -> Retained<NSDictionary<NSString, AnyObject>> {
+    // SAFETY: these AppKit constructors and setters only touch the objects they return, and the
+    // dictionary retains every value taken from the slices below, so nothing dangles on return.
     unsafe {
         let font = NSFont::monospacedSystemFontOfSize_weight(TRAY_FONT_SIZE, NSFontWeightRegular);
         let color = NSColor::controlTextColor();
@@ -73,6 +75,8 @@ fn create_attributed_string(
     text: &NSString,
     attrs: Option<&NSDictionary<NSString, AnyObject>>,
 ) -> Retained<NSAttributedString> {
+    // SAFETY: `alloc` followed by `initWithString:attributes:` is the documented two-step init for
+    // `NSAttributedString`, and both arguments outlive the call.
     unsafe {
         NSAttributedString::initWithString_attributes(<NSAttributedString as objc2::AnyThread>::alloc(), text, attrs)
     }

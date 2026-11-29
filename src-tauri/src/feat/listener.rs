@@ -19,7 +19,7 @@ use crate::{
 };
 use anyhow::{Context as _, Result, anyhow, bail};
 use clash_verge_draft::{DraftTransaction, SharedDraft};
-use clash_verge_logging::{Type, logging};
+use clash_verge_logging::{Type, logging, logging_error};
 use std::mem::DropGuard;
 use std::sync::Arc;
 
@@ -246,7 +246,8 @@ async fn rollback_proxy_ports(snapshots: &[FileSnapshot], was_running: bool) -> 
     discard_proxy_port_drafts().await;
     let file_result = restore_files(snapshots).await;
     if file_result.is_err() {
-        let _ = Config::generate_file().await;
+        // The runtime draft is what the core reads, so a failed regeneration must be visible.
+        logging_error!(Type::Config, Config::generate_file().await);
     }
 
     let lifecycle_result = if was_running {

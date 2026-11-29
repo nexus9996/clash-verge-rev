@@ -133,6 +133,7 @@ async fn run_dns_script(action: DnsScript, guard: MutexGuard<'static, ()>) -> an
                 break status;
             }
             if Instant::now() >= deadline {
+                // SAFETY: the child was spawned with `process_group(0)`, so its pid is the leader of its own group.
                 unsafe { libc::killpg(libc::pid_t::try_from(child.id())?, libc::SIGKILL) };
                 child.wait()?;
                 bail!("timed out after {} s", DNS_SCRIPT_TIMEOUT.as_secs());

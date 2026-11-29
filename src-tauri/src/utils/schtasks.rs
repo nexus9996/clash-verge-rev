@@ -137,6 +137,8 @@ struct ComApartment;
 
 impl ComApartment {
     fn initialize() -> Result<Self> {
+        // SAFETY: initializes the apartment on the calling thread; the HRESULT is checked, and
+        // `ComApartment` balances it with `CoUninitialize` when dropped.
         unsafe { CoInitializeEx(None, COINIT_MULTITHREADED).ok() }.context("failed to initialize COM")?;
         Ok(Self)
     }
@@ -144,6 +146,7 @@ impl ComApartment {
 
 impl Drop for ComApartment {
     fn drop(&mut self) {
+        // SAFETY: this guard only exists after a successful `CoInitializeEx` on the same thread.
         unsafe { CoUninitialize() };
     }
 }
@@ -165,11 +168,17 @@ struct ScheduledTasks {
 impl ScheduledTasks {
     fn connect() -> Result<Self> {
         let com = ComApartment::initialize()?;
+        // SAFETY: the Task Scheduler class with `CLSCTX_INPROC_SERVER` is the documented way to
+        // obtain `ITaskService`; the returned owned interface is checked before use.
         let service: ITaskService = unsafe { CoCreateInstance(&TaskScheduler, None, CLSCTX_INPROC_SERVER) }
             .context("failed to open Task Scheduler")?;
         let empty = VARIANT::default();
+        // SAFETY: `service` is live for the call and empty `VARIANT`s are the documented
+        // "use the current user" arguments for `Connect`.
         unsafe { service.Connect(&empty, &empty, &empty, &empty) }.context("failed to connect to Task Scheduler")?;
         let folder =
+            // SAFETY: the temporary `BSTR` lives until the call returns, and the interface it
+            // produces is owned by the result.
             unsafe { service.GetFolder(&BSTR::from(r"\")) }.context("failed to open the Task Scheduler root folder")?;
         Ok(Self {
             folder,
@@ -179,14 +188,19 @@ impl ScheduledTasks {
     }
 
     fn owner(&self, mode: TaskMode) -> Result<TaskOwner> {
+        // SAFETY: `self.folder` is a live interface and the temporary `BSTR` lives until the
+        // call returns; the resulting task interface is owned by the result.
         let task = match unsafe { self.folder.GetTask(&BSTR::from(mode.name())) } {
             Ok(task) => task,
             Err(error) if task_missing(&error) => return Ok(TaskOwner::Missing),
             Err(error) => return Err(error).with_context(|| format!("failed to find the {} task", mode.name())),
         };
         let principal_sid = (|| {
+            // SAFETY: `Definition()` and `Principal()` return owned interfaces that stay alive
+            // for this expression.
             let principal = unsafe { task.Definition()?.Principal()? };
             let mut user = BSTR::new();
+            // SAFETY: `user` is a valid writable `BSTR` out-parameter for the call.
             unsafe { principal.UserId(&mut user)? };
             let user = String::try_from(&user)?;
             if user.starts_with("S-1-") {
@@ -212,6 +226,8 @@ impl ScheduledTasks {
     fn register(&self, mode: TaskMode, exe: &Path, flags: TASK_CREATION) -> windows::core::Result<()> {
         let xml = BSTR::from(build_task_xml(mode, &self.user_sid, exe));
         let empty = VARIANT::default();
+        // SAFETY: `xml`, `flags` and the empty `VARIANT`s all live for the duration of the call,
+        // and the temporary `BSTR` for the task name lives until it returns.
         unsafe {
             self.folder.RegisterTask(
                 &BSTR::from(mode.name()),
@@ -227,6 +243,8 @@ impl ScheduledTasks {
     }
 
     fn remove(&self, mode: TaskMode) -> Result<()> {
+        // SAFETY: the temporary `BSTR` lives until the call returns; a missing task is reported
+        // as an `HRESULT` failure, not as undefined behaviour.
         match unsafe { self.folder.DeleteTask(&BSTR::from(mode.name()), 0) } {
             Ok(()) => {
                 logging!(info, Type::Setup, "Removed the {} auto-launch task", mode.name());

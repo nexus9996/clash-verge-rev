@@ -310,6 +310,7 @@ fn try_lock_instance(file: &std::fs::File) -> Result<bool> {
     #[cfg(unix)]
     {
         use std::os::fd::AsRawFd as _;
+        // SAFETY: `file` keeps the descriptor open for the whole call.
         let result = unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) };
         if result == 0 {
             return Ok(true);
@@ -329,10 +330,12 @@ fn try_lock_instance(file: &std::fs::File) -> Result<bool> {
         use std::os::windows::io::AsRawHandle as _;
         use windows_sys::Win32::Foundation::{ERROR_LOCK_VIOLATION, GetLastError};
         use windows_sys::Win32::Storage::FileSystem::LockFile;
+        // SAFETY: the handle is borrowed from an open `File`, and the byte offsets fit in u32.
         let locked = unsafe { LockFile(file.as_raw_handle(), 0, 0, u32::MAX, u32::MAX) };
         if locked != 0 {
             return Ok(true);
         }
+        // SAFETY: reads the calling thread's last-error value and cannot fail.
         if unsafe { GetLastError() } == ERROR_LOCK_VIOLATION {
             return Ok(false);
         }
@@ -363,6 +366,7 @@ fn read_instance_record(path: &Path) -> Result<InstanceRecord> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
+        // SAFETY: geteuid takes no arguments and has no failure mode.
         if metadata.uid() != unsafe { libc::geteuid() } || metadata.permissions().mode() & 0o777 != 0o600 {
             bail!("singleton record permissions are invalid");
         }

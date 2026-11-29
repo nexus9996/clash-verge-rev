@@ -35,6 +35,7 @@ struct UmaskGuard {
 #[cfg(unix)]
 impl UmaskGuard {
     fn restrict(mask: tauri_plugin_clash_verge_sysinfo::libc::mode_t) -> Self {
+        // SAFETY: umask takes any mode_t and returns the previous mask; the guard restores it on drop.
         let previous = unsafe { tauri_plugin_clash_verge_sysinfo::libc::umask(mask) };
         Self { previous }
     }
@@ -43,6 +44,7 @@ impl UmaskGuard {
 #[cfg(unix)]
 impl Drop for UmaskGuard {
     fn drop(&mut self) {
+        // SAFETY: same contract as `restrict`: this only puts the mask captured there back.
         unsafe { tauri_plugin_clash_verge_sysinfo::libc::umask(self.previous) };
     }
 }
@@ -521,6 +523,7 @@ mod core_cache_tests {
     #[test]
     fn an_unwritable_cache_is_discarded() -> anyhow::Result<()> {
         // root ignores the permission bits, so the probe cannot fail there.
+        // SAFETY: geteuid takes no arguments and has no failure mode.
         if unsafe { tauri_plugin_clash_verge_sysinfo::libc::geteuid() } == 0 {
             return Ok(());
         }
@@ -572,11 +575,14 @@ mod umask_tests {
 
     #[test]
     fn umask_guard_restores_the_previous_mask() {
+        // SAFETY: umask takes any mode_t and returns the mask it replaced.
         let original = unsafe { sysinfo_libc::umask(0o022) };
 
         let guard = UmaskGuard::restrict(0o077);
+        // SAFETY: umask takes any mode_t and returns the mask it replaced.
         let applied = unsafe { sysinfo_libc::umask(0o077) };
         drop(guard);
+        // SAFETY: umask takes any mode_t; this restores the value captured above.
         let restored = unsafe { sysinfo_libc::umask(original) };
 
         assert_eq!(applied, 0o077);
@@ -673,6 +679,8 @@ mod readiness_tests {
 
 #[cfg(target_os = "windows")]
 fn create_and_assign_sidecar_job(child_pid: u32) -> Result<OwnedHandle> {
+    // SAFETY: every Win32 call below is checked, `info` is a zeroed struct of the size passed,
+    // and the raw job handle is wrapped in `OwnedHandle` before any early return.
     unsafe {
         let raw_job: HANDLE = CreateJobObjectW(std::ptr::null(), std::ptr::null());
         if raw_job.is_null() {
