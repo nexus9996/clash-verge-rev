@@ -1,5 +1,5 @@
 use super::clash::{live_patch_fields, live_patch_payload};
-use super::effects::{Effect, Effects};
+use super::effects::{AfterCommit, Effect, EffectPlan, Effects};
 use crate::core::notify::{Refresh, announce};
 use crate::{
     config::{
@@ -7,7 +7,7 @@ use crate::{
         runtime::IRuntime,
         snapshot::{capture_config_files, restore_files},
     },
-    core::auto_backup::AutoBackupManager,
+    core::auto_backup,
     core::{
         CoreManager, SilentUpdater, autostart, handle, hotkey, lightweight, logger, manager::ConfigUpdateGuard,
         proxy_control, tray,
@@ -173,9 +173,9 @@ async fn apply_live_clash_patch(
     name = "config_apply",
     skip_all,
     level = "debug",
-    fields(effects = effects.len())
+    fields(effects = effects.before_commit.len())
 )]
-pub(super) async fn apply(config_write: &MutexGuard<'_, ()>, patch: Patch<'_>, effects: Effects) -> Result<()> {
+pub(super) async fn apply(config_write: &MutexGuard<'_, ()>, patch: Patch<'_>, effects: EffectPlan) -> Result<()> {
     let manager = CoreManager::global();
     let update = manager.claim_config_update(config_write)?;
     let clash = Config::clash().await;
@@ -186,7 +186,7 @@ pub(super) async fn apply(config_write: &MutexGuard<'_, ()>, patch: Patch<'_>, e
         Patch::Clash(_) => DraftTransaction::begin(vec![&clash, &runtime])?,
     };
     let original_runtime = runtime.data_arc();
-    let (snapshot_clash, snapshot_verge, snapshot_runtime) = snapshot_scope(&patch, &effects);
+    let (snapshot_clash, snapshot_verge, snapshot_runtime) = snapshot_scope(&patch, &effects.before_commit);
     let mut snapshots = capture_config_files(snapshot_clash, snapshot_verge, snapshot_runtime).await?;
     let empty = IVerge::default();
     let verge_patch = match &patch {
@@ -204,9 +204,9 @@ pub(super) async fn apply(config_write: &MutexGuard<'_, ()>, patch: Patch<'_>, e
         Patch::Clash(patch) => clash.edit_draft(|draft| draft.patch_config(patch)),
     }
     let result: Result<()> = async {
-        for effect in effects.iter().copied() {
+        for effect in effects.before_commit.iter().copied() {
             // A full menu update in the same patch already refreshes the in-place state items.
-            if effect == Effect::TrayMenuState && effects.contains(&Effect::TrayMenu) {
+            if effect == Effect::TrayMenuState && effects.before_commit.contains(&Effect::TrayMenu) {
                 continue;
             }
             let result = if effect == Effect::LiveClashPatch {
@@ -266,10 +266,14 @@ pub(super) async fn apply(config_write: &MutexGuard<'_, ()>, patch: Patch<'_>, e
             if patch.auto_check_update == Some(false) {
                 SilentUpdater::global().discard_pending().await;
             }
-            if effects.contains(&Effect::ClashConfig) {
+            if effects.before_commit.contains(&Effect::ClashConfig) {
                 announce(Refresh::Clash);
             }
-            logging_error!(Type::Backup, AutoBackupManager::global().refresh_settings().await);
+            for effect in effects.after_commit {
+                match effect {
+                    AfterCommit::BackupSettings => auto_backup::publish_settings(&verge.data_arc()),
+                }
+            }
             announce(Refresh::Verge);
         }
         Patch::Clash(_) => announce(Refresh::Clash),

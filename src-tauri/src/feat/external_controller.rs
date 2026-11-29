@@ -4,8 +4,7 @@ use crate::{
         snapshot::{FileSnapshot, capture_config_files, restore_files},
     },
     core::{
-        CoreManager,
-        auto_backup::AutoBackupManager,
+        CoreManager, auto_backup,
         manager::RunningMode,
         notify::{Refresh, announce},
         proxy_control::rollback_failure,
@@ -15,7 +14,7 @@ use crate::{
 };
 use anyhow::{Context as _, Result, ensure};
 use clash_verge_draft::{Draft, DraftTransaction};
-use clash_verge_logging::{Type, logging, logging_error};
+use clash_verge_logging::{Type, logging};
 use serde::{Deserialize, Serialize};
 use serde_yaml_ng::Mapping;
 use std::net::SocketAddr;
@@ -140,7 +139,7 @@ pub async fn save_external_controller(settings: ExternalControllerSettings) -> R
     transaction.commit();
     announce(Refresh::Clash);
     announce(Refresh::Verge);
-    logging_error!(Type::Backup, AutoBackupManager::global().refresh_settings().await);
+    auto_backup::publish_settings(&Config::verge().await.data_arc());
     logging!(info, Type::Config, "External controller settings applied and persisted");
     Ok(())
 }

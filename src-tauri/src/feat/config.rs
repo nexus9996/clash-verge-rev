@@ -206,7 +206,9 @@ pub async fn patch_clash(patch: &Mapping) -> Result<()> {
 }
 
 pub async fn patch_verge(patch: &IVerge, not_save_file: bool) -> Result<()> {
-    let system_proxy = super::effects::verge_effects(patch).contains(&super::effects::Effect::SystemProxy);
+    let system_proxy = super::effects::verge_effects(patch)
+        .before_commit
+        .contains(&super::effects::Effect::SystemProxy);
     enqueue(QueuedPatch::Verge {
         patch: Box::new(patch.clone()),
         persist: !not_save_file,
