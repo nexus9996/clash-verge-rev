@@ -279,12 +279,14 @@ pub async fn get_rules_extra() -> CmdResult<Vec<RuleExtraInfo>> {
 #[specta::specta]
 pub async fn save_dns_config(dns_config: crate::ipc::YamlMapping) -> CmdResult {
     use crate::utils::dirs;
-    use tokio::fs;
 
     let dns_path = dirs::app_home_dir().stringify_err()?.join(constants::files::DNS_CONFIG);
 
     let yaml_str = yaml_emitter::to_mihomo_config_string(&dns_config.0).stringify_err()?;
-    fs::write(&dns_path, yaml_str).await.stringify_err()?;
+    // Atomic replacement: a crash or concurrent read must never observe a truncated DNS file.
+    crate::utils::help::save_yaml_str(&dns_path, &yaml_str, None)
+        .await
+        .stringify_err()?;
     logging!(info, Type::Config, "DNS config saved to {dns_path:?}");
 
     Ok(())
