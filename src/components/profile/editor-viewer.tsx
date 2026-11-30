@@ -5,6 +5,7 @@ import {
   RestartAltRounded,
 } from '@mui/icons-material'
 import {
+  Box,
   Button,
   ButtonGroup,
   Dialog,
@@ -162,7 +163,18 @@ export const EditorViewer = ({
         }}
       >
         {description}
-        <div style={{ position: 'relative', flex: '1 1 auto', minHeight: 0 }}>
+        <Box
+          sx={{
+            position: 'relative',
+            flex: '1 1 auto',
+            minHeight: 0,
+            border: 1,
+            borderColor: 'divider',
+            borderRadius: 1,
+            bgcolor: 'background.paper',
+            overflow: 'hidden',
+          }}
+        >
           <BaseLoadingOverlay isLoading={loading} />
           {!loading && (
             <CodeMirrorEditor
@@ -175,7 +187,7 @@ export const EditorViewer = ({
               }}
             />
           )}
-        </div>
+        </Box>
 
         <ButtonGroup
           variant="contained"
