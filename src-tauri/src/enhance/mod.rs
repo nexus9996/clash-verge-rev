@@ -673,74 +673,71 @@ fn cleanup_proxy_groups(mut config: Mapping) -> Mapping {
     // built-in proxies docs: https://wiki.metacubex.one/config/proxies/built-in
     const BUILTIN_POLICIES: &[&str] = &["DIRECT", "REJECT", "REJECT-DROP", "PASS", "PASS-RULE"];
 
-    let proxy_names = config
+    let Some(groups_value) = config.remove("proxy-groups") else {
+        return config;
+    };
+    let Value::Sequence(mut groups) = groups_value else {
+        config.insert("proxy-groups".into(), groups_value);
+        return config;
+    };
+
+    // Borrow names from the config; a large subscription would otherwise clone every name per apply.
+    let proxy_names: HashSet<&str> = config
         .get("proxies")
-        .and_then(|v| v.as_sequence())
+        .and_then(Value::as_sequence)
         .map_or_default(|seq| {
             seq.iter()
                 .filter_map(|item| match item {
-                    Value::Mapping(map) => map.get("name").and_then(Value::as_str).map(Into::into),
-                    Value::String(name) => Some(name.as_str().into()),
+                    Value::Mapping(map) => map.get("name").and_then(Value::as_str),
+                    Value::String(name) => Some(name.as_str()),
                     _ => None,
                 })
-                .collect::<HashSet<String>>()
+                .collect()
         });
 
-    let group_names = config
-        .get("proxy-groups")
-        .and_then(|v| v.as_sequence())
-        .map_or_default(|seq| {
-            seq.iter()
-                .filter_map(|item| {
-                    item.as_mapping()
-                        .and_then(|map| map.get("name"))
-                        .and_then(Value::as_str)
-                        .map(std::convert::Into::into)
-                })
-                .collect::<HashSet<String>>()
-        });
-
-    let provider_names = config
+    let provider_names: HashSet<&str> = config
         .get("proxy-providers")
         .and_then(Value::as_mapping)
-        .map_or_default(|map| {
-            map.keys()
-                .filter_map(Value::as_str)
-                .map(std::convert::Into::into)
-                .collect::<HashSet<String>>()
-        });
+        .map_or_default(|map| map.keys().filter_map(Value::as_str).collect());
+
+    // Group names are consulted while the group list is mutated, so they stay owned.
+    let group_names: HashSet<std::string::String> = groups
+        .iter()
+        .filter_map(|item| item.as_mapping()?.get("name")?.as_str().map(str::to_owned))
+        .collect();
 
     let mut allowed_names = proxy_names;
-    allowed_names.extend(group_names);
-    allowed_names.extend(provider_names.iter().cloned());
-    allowed_names.extend(BUILTIN_POLICIES.iter().map(|p| (*p).into()));
+    allowed_names.extend(provider_names.iter().copied());
+    allowed_names.extend(BUILTIN_POLICIES.iter().copied());
 
-    if let Some(Value::Sequence(groups)) = config.get_mut("proxy-groups") {
-        for group in groups {
-            if let Some(group_map) = group.as_mapping_mut() {
-                let mut has_valid_provider = false;
+    for group in &mut groups {
+        let Some(group_map) = group.as_mapping_mut() else {
+            continue;
+        };
+        let mut has_valid_provider = false;
 
-                if let Some(Value::Sequence(uses)) = group_map.get_mut("use") {
-                    uses.retain(|provider| match provider {
-                        Value::String(name) => {
-                            let exists = provider_names.contains(name.as_str());
-                            has_valid_provider = has_valid_provider || exists;
-                            exists
-                        }
-                        _ => false,
-                    });
+        if let Some(Value::Sequence(uses)) = group_map.get_mut("use") {
+            uses.retain(|provider| match provider {
+                Value::String(name) => {
+                    let exists = provider_names.contains(name.as_str());
+                    has_valid_provider = has_valid_provider || exists;
+                    exists
                 }
+                _ => false,
+            });
+        }
 
-                if let Some(Value::Sequence(proxies)) = group_map.get_mut("proxies") {
-                    proxies.retain(|proxy| match proxy {
-                        Value::String(name) => allowed_names.contains(name.as_str()) || has_valid_provider,
-                        _ => true,
-                    });
+        if let Some(Value::Sequence(proxies)) = group_map.get_mut("proxies") {
+            proxies.retain(|proxy| match proxy {
+                Value::String(name) => {
+                    allowed_names.contains(name.as_str()) || group_names.contains(name.as_str()) || has_valid_provider
                 }
-            }
+                _ => true,
+            });
         }
     }
 
+    config.insert("proxy-groups".into(), Value::Sequence(groups));
     config
 }
 
