@@ -22,7 +22,7 @@ use std::num::NonZeroUsize;
 use std::{
     collections::{HashMap, HashSet},
     panic::AssertUnwindSafe,
-    path::{Component, Path},
+    path::{Component, Path, PathBuf},
     sync::OnceLock,
     time::{Duration, Instant},
 };
@@ -189,7 +189,7 @@ impl IProfiles {
                 .file
                 .clone()
                 .ok_or_else(|| anyhow::anyhow!("file field is required when file_data is provided"))?;
-            let path = dirs::app_profiles_dir()?.join(file.as_str());
+            let path = profile_file_path(file.as_str())?;
 
             help::save_bytes_atomic(&path, file_data.as_bytes())
                 .await
@@ -293,7 +293,7 @@ impl IProfiles {
 
                         each.file = Some(file.clone());
 
-                        let path = dirs::app_profiles_dir()?.join(file.as_str());
+                        let path = profile_file_path(file.as_str())?;
 
                         if !write_profile_file_if_changed(&path, file_data.as_bytes())
                             .await
@@ -379,7 +379,7 @@ impl IProfiles {
             (Some(current), Some(items)) => {
                 if let Some(item) = items.iter().find(|e| e.uid.as_ref() == Some(current)) {
                     let file_path = match item.file.as_ref() {
-                        Some(file) => dirs::app_profiles_dir()?.join(file.as_str()),
+                        Some(file) => profile_file_path(file.as_str())?,
                         None => bail!("failed to get the file field"),
                     };
                     return help::read_mapping_cached(&file_path)
@@ -412,6 +412,15 @@ impl IProfiles {
 
 // These helpers serialize asynchronous operations against committed profile data.
 use crate::config::Config;
+
+/// Resolves a profile file name, rejecting anything that could leave the profiles directory.
+///
+/// `patch_item` already enforces this for new names, but `profiles.yaml` is also restored from
+/// backups, so every read and write path validates the stored name instead of trusting it.
+pub(crate) fn profile_file_path(file: &str) -> Result<PathBuf> {
+    IProfiles::validate_profile_file(file)?;
+    Ok(dirs::app_profiles_dir()?.join(file))
+}
 
 pub(crate) async fn profiles_append_item_with_filedata_safe(item: &PrfItem, file_data: Option<String>) -> Result<()> {
     let item = &mut PrfItem::from(item, file_data).await?;

@@ -4,7 +4,7 @@ use crate::{
     config::profiles,
     process::AsyncHandler,
     utils::{
-        dirs, help,
+        help,
         network::{NetworkManager, ProxyType},
         tmpl,
     },
@@ -482,7 +482,7 @@ impl PrfItem {
             .file
             .as_ref()
             .ok_or_else(|| anyhow::anyhow!("could not find the file"))?;
-        let path = dirs::app_profiles_dir()?.join(file.as_str());
+        let path = crate::config::profiles::profile_file_path(file.as_str())?;
         let content = fs::read_to_string(&path)
             .await
             .with_context(|| format!("failed to read the file \"{}\"", path.display()))?;

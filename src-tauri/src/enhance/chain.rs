@@ -41,7 +41,7 @@ impl ChainItem {
         let itype = item.itype.as_ref()?.as_str();
         let file = item.file.clone()?;
         let uid = item.uid.clone().unwrap_or_else(|| "".into());
-        let path = dirs::app_profiles_dir().ok()?.join(file.as_str());
+        let path = crate::config::profiles::profile_file_path(file.as_str()).ok()?;
 
         let meta = fs::metadata(&path).await.ok()?;
         let (mtime, len) = (meta.modified().ok()?, meta.len());

@@ -8,7 +8,7 @@ use crate::{
         CoreManager, handle,
         validate::{CoreConfigValidator, ValidationOutcome},
     },
-    utils::{dirs, help},
+    utils::help,
 };
 use clash_verge_logging::{Type, logging};
 use tokio::fs;
@@ -46,8 +46,7 @@ pub async fn save_profile_file(
         (path, is_merge, is_script, affects_runtime)
     };
 
-    let profiles_dir = dirs::app_profiles_dir().stringify_err()?;
-    let file_path = profiles_dir.join(rel_path.as_str());
+    let file_path = crate::config::profiles::profile_file_path(rel_path.as_str()).stringify_err()?;
     let file_path_str = file_path.to_string_lossy().to_string();
 
     // 读取原始内容（在释放profiles_guard后进行）

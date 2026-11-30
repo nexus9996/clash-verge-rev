@@ -70,7 +70,6 @@ fn strip_untrusted_startup_script(verge: &mut IVerge) -> bool {
 /// A remote listing name must never choose the local download path: a hostile or odd WebDAV
 /// entry named `verge.yaml` would otherwise overwrite (and the cleanup guard would delete) a
 /// live app file. Always restore through a fresh private temp archive.
-#[cfg_attr(not(test), allow(dead_code))]
 fn restore_temp_path() -> Result<PathBuf> {
     let path = std::env::temp_dir().join(format!(
         "clash-verge-restore-{}-{}.zip",
@@ -152,7 +151,7 @@ async fn finalize_restored_verge_config(
     drop(config_write);
 
     // Run configuration side effects without rewriting the already-restored file.
-    if let Err(err) = super::patch_verge(&restored, true).await {
+    if let Err(err) = super::patch_verge(&restored, true, None).await {
         logging!(error, Type::Backup, "Failed to apply restored verge config: {err:#}");
         // Propagate unknown proxy state; ordinary side-effect failures stay logged.
         if SystemProxyStateUnknown::is_in(&err) {
@@ -227,9 +226,9 @@ async fn restore_backup_archive(path: PathBuf) -> Result<()> {
 pub async fn restore_webdav_backup(filename: String) -> Result<()> {
     let filename = String::from(sanitize_backup_filename(&filename)?);
     let name = filename.clone();
-    let backup_storage_path = app_home_dir()
-        .map_err(|e| anyhow::anyhow!("Failed to get app home dir: {e}"))?
-        .join(filename.as_str());
+    // A remote listing name must never choose the local download path: a hostile entry named
+    // `verge.yaml` would otherwise truncate a live app file, and the cleanup guard would delete it.
+    let backup_storage_path = restore_temp_path()?;
     backup::WebDavClient::global()
         .download(filename, backup_storage_path.clone())
         .await

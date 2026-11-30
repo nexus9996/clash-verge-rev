@@ -14,7 +14,7 @@ use crate::{
     },
     core::{CoreManager, handle, timer::Timer, tray::Tray, validate::ValidationOutcome},
     feat,
-    utils::{dirs, help},
+    utils::help,
 };
 use clash_verge_draft::{Draft, SharedDraft};
 use clash_verge_logging::{Type, logging, logging_error};
@@ -31,7 +31,7 @@ fn profile_import_error(err: &anyhow::Error) -> std::string::String {
         return cause.to_string();
     }
 
-    format!("导入订阅失败: {err:#}")
+    format!("导入订阅失败: {}", help::mask_err(&format!("{err:#}")))
 }
 
 #[tauri::command]
@@ -476,9 +476,7 @@ pub async fn view_profile(index: std::string::String) -> CmdResult {
         .as_ref()
         .ok_or_else(|| coded_error("PROFILE_OPEN_FAILED", "the file field is null"))?;
 
-    let path = dirs::app_profiles_dir()
-        .with_error_code("PROFILE_OPEN_FAILED")?
-        .join(file.as_str());
+    let path = crate::config::profiles::profile_file_path(file.as_str()).with_error_code("PROFILE_OPEN_FAILED")?;
     if !path.exists() {
         return CmdResult::Err(coded_error(
             "PROFILE_OPEN_FAILED",

@@ -170,8 +170,9 @@ async fn fetch_profile_item(url: &str, name: Option<&String>) -> Option<PrfItem>
     match PrfItem::from_url(url, name, None, None).await {
         Ok(item) => Some(item),
         Err(e) => {
-            logging!(error, Type::Config, "failed to parse profile from url: {:?}", e);
-            handle::Handle::notice(NoticeStatus::ImportSubUrlError, e.to_string());
+            let detail = help::mask_err(&format!("{e:#}"));
+            logging!(error, Type::Config, "failed to parse profile from url: {detail}");
+            handle::Handle::notice(NoticeStatus::ImportSubUrlError, detail);
             None
         }
     }
