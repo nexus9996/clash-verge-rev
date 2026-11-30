@@ -60,6 +60,12 @@ fn after_change_clash_mode() {
 /// Propagates mihomo PATCH failures so the frontend can roll back its optimistic mode.
 pub async fn change_clash_mode(mode: String) -> Result<(), String> {
     let config_write = Config::lock_config_write().await;
+    let manager = CoreManager::global();
+    // Mode is part of the runtime bytes; without update ownership a concurrent full reload can
+    // apply the old mode after this PATCH and silently revert it.
+    let update = manager
+        .claim_config_update(&config_write)
+        .map_err(|error| error.to_string())?;
     let clash = Config::clash().await;
     let previous_mode = clash.data_arc().get_mode().unwrap_or_else(|| "rule".into());
     let transaction = DraftTransaction::begin(vec![&clash]).map_err(|error| error.to_string())?;
@@ -99,7 +105,8 @@ pub async fn change_clash_mode(mode: String) -> Result<(), String> {
         return Err(format!("failed to save clash config: {save_error}").into());
     }
     transaction.commit();
-    // Persisted and applied: release the write lock before announcing and refreshing the tray.
+    // Persisted and applied: release ownership and the write lock before announcing and refreshing the tray.
+    drop(update);
     drop(config_write);
     announce(Refresh::Clash);
     tray::Tray::global().update_menu_and_icon().await;
