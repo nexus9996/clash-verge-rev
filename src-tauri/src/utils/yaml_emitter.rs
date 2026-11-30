@@ -5,7 +5,10 @@ use serde::Serialize;
 #[tracing::instrument(name = "yaml_mihomo_serialize", skip_all, level = "debug")]
 pub fn to_mihomo_config_string<T: Serialize>(data: &T) -> Result<String> {
     let yaml = to_runtime_config_string(data)?;
-    Ok(to_mihomo_config_string_from_yaml(&yaml))
+    if !yaml.contains("fake-ip-filter:") {
+        return Ok(yaml);
+    }
+    Ok(quote_fake_ip_filter_wildcards(&yaml))
 }
 
 /// Applies only the mihomo-specific rewrite to an already runtime-serialized document.
@@ -101,7 +104,7 @@ fn quote_fake_ip_filter_wildcards(yaml: &str) -> String {
         if in_fake_ip_filter && indent >= fake_ip_filter_indent && trimmed.starts_with("- ") {
             result.push_str(&line[..indent]);
             result.push_str("- ");
-            result.push_str(&quote_wildcard_item(&trimmed[2..]));
+            push_quoted_wildcard_item(&mut result, &trimmed[2..]);
             result.push('\n');
             continue;
         }
@@ -117,16 +120,20 @@ fn leading_spaces(line: &str) -> usize {
     line.len() - line.trim_start_matches(' ').len()
 }
 
-fn quote_wildcard_item(item: &str) -> String {
-    if !item.starts_with('\"') && !item.starts_with('\'') && contains_wildcard(item) {
-        quote_string(item)
-    } else {
-        item.to_string()
+fn push_quoted_wildcard_item(result: &mut String, item: &str) {
+    if item.starts_with('\"') || item.starts_with('\'') || !contains_wildcard(item) {
+        result.push_str(item);
+        return;
     }
-}
 
-fn quote_string(s: &str) -> String {
-    "\'".to_string() + s.replace('\'', "''").as_str() + "\'"
+    result.push('\'');
+    for ch in item.chars() {
+        if ch == '\'' {
+            result.push('\'');
+        }
+        result.push(ch);
+    }
+    result.push('\'');
 }
 
 fn contains_wildcard(value: &str) -> bool {
