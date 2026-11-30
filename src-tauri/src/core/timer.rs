@@ -31,9 +31,14 @@ struct TaskSchedule {
     first_delay: Duration,
 }
 
+/// Longest accepted update interval (one year). Larger values overflow `Instant + Duration`
+/// inside the delay queue and panic the whole scheduler.
+const MAX_INTERVAL_MINUTES: u64 = 525_600;
+
 impl TaskSchedule {
     /// No recorded `updated` -> full interval. Deadline already past -> `ZERO`, fires at once.
     fn new(interval_minutes: u64, updated: Option<usize>, now: i64) -> Self {
+        let interval_minutes = interval_minutes.min(MAX_INTERVAL_MINUTES);
         let full = Timer::interval_duration(interval_minutes);
         let elapsed = updated
             .filter(|updated| *updated > 0)
@@ -688,5 +693,16 @@ mod tests {
             &["update-started", "terminal-result", "update-completed"]
         );
         Ok(())
+    }
+
+    #[test]
+    fn absurd_update_intervals_are_clamped() {
+        let schedule = TaskSchedule::new(u64::MAX, None, 0);
+
+        assert_eq!(schedule.interval_minutes, super::MAX_INTERVAL_MINUTES);
+        assert_eq!(
+            schedule.first_delay,
+            std::time::Duration::from_secs(super::MAX_INTERVAL_MINUTES * 60)
+        );
     }
 }
