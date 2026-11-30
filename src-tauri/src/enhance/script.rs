@@ -123,19 +123,18 @@ impl serde::Serialize for LowercaseKeys<'_> {
 
 /// Never fails: exceptions are logged and the input config is returned unchanged.
 pub(super) async fn use_script(script: String, config: Mapping, name: &tristr::alias::String) -> ScriptResult {
-    let original = config.clone();
     // The template is identity-plus-lowercasing; skip the engine round-trip.
     if script == tmpl::ITEM_SCRIPT {
         return (use_lowercase(config), vec![], vec![]);
     }
 
-    let json = match serde_json::to_string(&LowercaseKeys(&original)) {
+    let json = match serde_json::to_string(&LowercaseKeys(&config)) {
         Ok(json) if json.len() <= MAX_JSON_SIZE => json,
         Ok(_) => {
             let message = "Configuration size exceeds maximum allowed size";
-            return (original, vec![], vec![("exception".into(), message.into())]);
+            return (config, vec![], vec![("exception".into(), message.into())]);
         }
-        Err(err) => return (original, vec![], vec![("exception".into(), err.to_string().into())]),
+        Err(err) => return (config, vec![], vec![("exception".into(), err.to_string().into())]),
     };
 
     let script_name = name.to_owned();
@@ -160,7 +159,7 @@ pub(super) async fn use_script(script: String, config: Mapping, name: &tristr::a
                 .iter()
                 .filter(|(key, value)| {
                     key.as_str()
-                        .is_none_or(|key| original.get(Value::from(key)) != Some(value))
+                        .is_none_or(|key| config.get(Value::from(key)) != Some(value))
                 })
                 .filter_map(|(key, _)| {
                     let mut key = key.as_str()?.to_owned();
@@ -172,7 +171,7 @@ pub(super) async fn use_script(script: String, config: Mapping, name: &tristr::a
         }
         Err(reason) => {
             logs.push(("exception".into(), reason.as_str().into()));
-            (original, vec![], logs)
+            (config, vec![], logs)
         }
     }
 }
