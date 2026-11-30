@@ -1,8 +1,5 @@
 use super::SeqMap;
-use crate::{
-    config::PrfItem,
-    utils::{dirs, help},
-};
+use crate::{config::PrfItem, utils::help};
 use clash_verge_logging::{Type, logging};
 use parking_lot::Mutex;
 use serde_yaml_ng::Mapping;

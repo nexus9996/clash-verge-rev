@@ -74,7 +74,12 @@ pub async fn import_profile(url: std::string::String, option: Option<PrfOption>)
     let item = &mut match PrfItem::from_url(&url, None, None, option.as_ref()).await {
         Ok(it) => it,
         Err(e) => {
-            logging!(error, Type::Cmd, "[导入订阅] 下载失败: {e:#}");
+            logging!(
+                error,
+                Type::Cmd,
+                "[导入订阅] 下载失败: {}",
+                help::mask_err(&format!("{e:#}"))
+            );
             return Err(coded_error("PROFILE_IMPORT_FAILED", profile_import_error(&e)));
         }
     };
@@ -504,9 +509,7 @@ pub async fn read_profile_file(index: std::string::String) -> CmdResult<std::str
     };
 
     if let Some(file) = item.file.as_ref() {
-        let path = dirs::app_profiles_dir()
-            .with_error_code("PROFILE_READ_FAILED")?
-            .join(file.as_str());
+        let path = crate::config::profiles::profile_file_path(file.as_str()).with_error_code("PROFILE_READ_FAILED")?;
         match tokio::fs::try_exists(&path).await {
             Ok(true) => {}
             Ok(false) => return Ok(std::string::String::new()),

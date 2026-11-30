@@ -1156,6 +1156,21 @@ mod tests {
     use super::*;
     use tauri_plugin_mihomo::models::Proxy;
 
+    #[test]
+    fn profile_file_path_rejects_paths_outside_the_profiles_directory() {
+        for file in [
+            "",
+            ".",
+            "..",
+            "../evil.yaml",
+            "sub/evil.yaml",
+            "sub\\evil.yaml",
+            "/etc/passwd",
+        ] {
+            assert!(profile_file_path(file).is_err(), "{file:?} must be rejected");
+        }
+    }
+
     fn deletion_item(uid: &str, kind: &str, file: &str, merge: Option<&str>) -> PrfItem {
         PrfItem {
             uid: Some(uid.into()),
