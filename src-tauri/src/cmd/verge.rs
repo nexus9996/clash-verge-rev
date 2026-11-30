@@ -1,10 +1,5 @@
 use super::{CmdResult, proxy_aware_error};
-use crate::{
-    cmd::StringifyErr as _,
-    config::IVerge,
-    core::notification::{self, FailedOperation},
-    feat,
-};
+use crate::{cmd::StringifyErr as _, config::IVerge, core::notification::FailedOperation, feat};
 use clash_verge_draft::SharedDraft;
 
 /// 获取Verge配置

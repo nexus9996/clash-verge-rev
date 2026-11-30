@@ -1,11 +1,7 @@
 use crate::core::notify::{Refresh, announce};
 use crate::{
     config::{Config, IVerge, MixedPort},
-    core::{
-        handle,
-        notification::{self, FailedOperation},
-        proxy_control,
-    },
+    core::{handle, notification::FailedOperation, proxy_control},
     utils::{
         notification::{NotificationEvent, needs_system_notification, notify_event},
         window_manager::WindowManager,

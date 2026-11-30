@@ -176,11 +176,22 @@ fn send_results(responses: Vec<oneshot::Sender<Result<(), PatchFailure>>>, resul
 
 async fn apply_queued(patch: QueuedPatch) -> Result<()> {
     match patch {
-        QueuedPatch::Verge { patch, persist, .. } => {
-            apply_verge_patch(&patch, persist).await?;
-            // TUN patches do not always produce a Run State transition, so reconciliation is explicit.
-            if patch.enable_tun_mode.is_some() {
-                super::reconcile_tun_availability().await;
+        QueuedPatch::Verge {
+            patch, persist, asked, ..
+        } => {
+            // A task-local does not cross the queue channel; reattach the user's intent here so
+            // system-proxy failures are classified as the request that produced them.
+            let work = Box::pin(async {
+                apply_verge_patch(&patch, persist).await?;
+                // TUN patches do not always produce a Run State transition, so reconciliation is explicit.
+                if patch.enable_tun_mode.is_some() {
+                    super::reconcile_tun_availability().await;
+                }
+                Ok(())
+            });
+            match asked {
+                Some(operation) => crate::core::notification::asking_for(operation, work).await,
+                None => work.await,
             }
         }
         QueuedPatch::Clash(patch) => apply_clash_patch(&patch).await,
