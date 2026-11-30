@@ -258,11 +258,12 @@ pub async fn download_icon_cache(url: String, name: String) -> CmdResult<String>
     if !icon_path.exists() {
         match fs::rename(&temp_path, &icon_path).await {
             Ok(_) => {}
-            Err(_) => {
+            Err(error) => {
                 let _ = temp_path.remove_if_exists().await;
                 if icon_path.exists() {
                     return Ok(icon_path.to_string_lossy().into());
                 }
+                return Err(format!("Failed to move the icon into place: {error}").into());
             }
         }
     } else {
