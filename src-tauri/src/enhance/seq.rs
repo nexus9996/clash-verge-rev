@@ -3,6 +3,7 @@ use serde_yaml_ng::{Mapping, Sequence, Value};
 use std::collections::{HashMap, HashSet};
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct SeqMap {
     pub prepend: Sequence,
     pub append: Sequence,
@@ -165,6 +166,16 @@ mod tests {
     use super::*;
     #[allow(unused_imports)]
     use serde_yaml_ng::Value;
+
+    #[test]
+    #[allow(clippy::expect_used)]
+    fn an_override_file_may_omit_lists() {
+        let seq: SeqMap = serde_yaml_ng::from_str("append:\n  - {name: extra}\n").expect("partial override");
+
+        assert!(seq.prepend.is_empty());
+        assert!(seq.delete.is_empty());
+        assert_eq!(seq.append.len(), 1);
+    }
 
     #[test]
     #[allow(clippy::expect_used)]
