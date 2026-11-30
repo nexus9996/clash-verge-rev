@@ -22,10 +22,10 @@ fn collect_proxy_names(seq: &Sequence) -> Vec<String> {
 }
 
 fn is_selector_group(group_map: &Mapping) -> bool {
-    group_map.get("type").and_then(Value::as_str).is_some_and(|value| {
-        let value = value.to_ascii_lowercase();
-        value == "select" || value == "selector"
-    })
+    group_map
+        .get("type")
+        .and_then(Value::as_str)
+        .is_some_and(|value| value.eq_ignore_ascii_case("select") || value.eq_ignore_ascii_case("selector"))
 }
 
 pub fn use_seq(seq: SeqMap, mut config: Mapping, field: &str) -> Mapping {
@@ -48,6 +48,9 @@ pub fn use_seq(seq: SeqMap, mut config: Mapping, field: &str) -> Mapping {
         Vec::new()
     };
 
+    // Deleting a whole subscription can put thousands of names here; do not scan them per item.
+    let deleted: HashSet<&str> = delete.iter().map(String::as_str).collect();
+
     let mut updated_items = Sequence::new();
     updated_items.extend(prepend);
 
@@ -57,10 +60,10 @@ pub fn use_seq(seq: SeqMap, mut config: Mapping, field: &str) -> Mapping {
             .into_iter()
             .filter(|item| {
                 if let Value::String(s) = item {
-                    !delete.contains(s)
+                    !deleted.contains(s.as_str())
                 } else if let Value::Mapping(m) = item {
                     if let Some(Value::String(name)) = m.get("name") {
-                        !delete.contains(name)
+                        !deleted.contains(name.as_str())
                     } else {
                         true
                     }
@@ -98,7 +101,7 @@ pub fn use_seq(seq: SeqMap, mut config: Mapping, field: &str) -> Mapping {
                         .into_iter()
                         .filter(|p| {
                             if let Value::String(name) = p {
-                                !delete.contains(name)
+                                !deleted.contains(name.as_str())
                             } else {
                                 true
                             }
