@@ -564,7 +564,9 @@ impl CoreManager {
         }
         let runtime = match crate::core::service::collect_service_runtime_bundle_from_config(config, path, yaml).await {
             Ok(runtime) => Arc::new(runtime),
-            Err(error) => return StageAttempt::Unanswered(format!("{error:#}").into()),
+            // Building the bundle is deterministic and local: replacing the core would start the
+            // service with the same rejected bundle after stopping a healthy core, so fail here.
+            Err(error) => return StageAttempt::RefusedTheBundle(format!("{error:#}").into()),
         };
         stage_with_confirmation(timing::STAGE_CONFIRM_TIMEOUT, || ask_to_stage(Arc::clone(&runtime))).await
     }
