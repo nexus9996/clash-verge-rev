@@ -4,6 +4,7 @@ use aes_gcm::{
     aead::{Aead as _, KeyInit as _},
 };
 use base64::{Engine as _, engine::general_purpose::STANDARD};
+use clash_verge_logging::{Type, logging};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::cell::Cell;
 use std::future::Future;
@@ -73,8 +74,22 @@ where
 
         match encrypted_opt {
             Some(encrypted) if !encrypted.is_empty() => {
-                let decrypted_string = decrypt_data(&encrypted).map_err(serde::de::Error::custom)?;
-                serde_json::from_str(&decrypted_string).map_err(serde::de::Error::custom)
+                let decrypted = decrypt_data(&encrypted).and_then(|json| {
+                    serde_json::from_str(&json).map_err(|error| Box::new(error) as Box<dyn std::error::Error>)
+                });
+                match decrypted {
+                    Ok(value) => Ok(value),
+                    Err(error) => {
+                        // A lost or rotated key must not turn the whole settings file into defaults:
+                        // drop only the affected field and leave the rest of the document intact.
+                        logging!(
+                            error,
+                            Type::Config,
+                            "failed to decrypt a settings field; using its default: {error}"
+                        );
+                        Ok(T::default())
+                    }
+                }
             }
             _ => Ok(T::default()),
         }

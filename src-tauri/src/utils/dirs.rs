@@ -178,16 +178,39 @@ pub fn get_encryption_key() -> Result<Vec<u8>> {
 
     let app_dir = app_home_dir()?;
     let key_path = app_dir.join(".encryption_key");
-    let key = if key_path.exists() {
-        fs::read(&key_path).map_err(|e| anyhow::anyhow!("Failed to read encryption key: {}", e))?
-    } else {
+    let generate_key = || -> Result<Vec<u8>> {
         let mut key = vec![0u8; 32];
         getrandom::fill(&mut key)?;
-
+        Ok(key)
+    };
+    let write_key = |key: &[u8]| -> Result<()> {
         if let Some(parent) = key_path.parent() {
             fs::create_dir_all(parent).map_err(|e| anyhow::anyhow!("Failed to create key directory: {}", e))?;
         }
-        fs::write(&key_path, &key).map_err(|e| anyhow::anyhow!("Failed to save encryption key: {}", e))?;
+        fs::write(&key_path, key).map_err(|e| anyhow::anyhow!("Failed to save encryption key: {}", e))?;
+        Ok(())
+    };
+
+    let key = if key_path.exists() {
+        let key = fs::read(&key_path).map_err(|e| anyhow::anyhow!("Failed to read encryption key: {}", e))?;
+        if key.len() == 32 {
+            key
+        } else {
+            // A truncated key makes every encrypted field undecryptable anyway; regenerate it so
+            // the settings file stays loadable and future saves work again.
+            logging!(
+                error,
+                Type::Config,
+                "Encryption key is invalid ({} bytes, expected 32); generating a new key",
+                key.len()
+            );
+            let key = generate_key()?;
+            write_key(&key)?;
+            key
+        }
+    } else {
+        let key = generate_key()?;
+        write_key(&key)?;
         key
     };
 
