@@ -1,5 +1,6 @@
 use crate::{
     config::{Config, IVerge},
+    core::notification::FailedOperation,
     process::AsyncHandler,
 };
 use anyhow::{Result, anyhow};
@@ -21,6 +22,8 @@ enum QueuedPatch {
         persist: bool,
         /// System-proxy failures carry structured classification, so those patches stay alone.
         system_proxy: bool,
+        /// The user request this patch answers; scoped over the queue worker's apply.
+        asked: Option<FailedOperation>,
     },
     Clash(Mapping),
 }
@@ -179,7 +182,6 @@ async fn apply_queued(patch: QueuedPatch) -> Result<()> {
             if patch.enable_tun_mode.is_some() {
                 super::reconcile_tun_availability().await;
             }
-            Ok(())
         }
         QueuedPatch::Clash(patch) => apply_clash_patch(&patch).await,
     }
@@ -205,7 +207,7 @@ pub async fn patch_clash(patch: &Mapping) -> Result<()> {
     enqueue(QueuedPatch::Clash(patch.clone())).await
 }
 
-pub async fn patch_verge(patch: &IVerge, not_save_file: bool) -> Result<()> {
+pub async fn patch_verge(patch: &IVerge, not_save_file: bool, asked: Option<FailedOperation>) -> Result<()> {
     let system_proxy = super::effects::verge_effects(patch)
         .before_commit
         .contains(&super::effects::Effect::SystemProxy);
@@ -213,6 +215,7 @@ pub async fn patch_verge(patch: &IVerge, not_save_file: bool) -> Result<()> {
         patch: Box::new(patch.clone()),
         persist: !not_save_file,
         system_proxy,
+        asked,
     })
     .await
 }
@@ -297,6 +300,7 @@ mod tests {
                     patch: Box::new(IVerge::default()),
                     persist: true,
                     system_proxy: false,
+                    asked: None,
                 },
                 response: second_tx,
             })

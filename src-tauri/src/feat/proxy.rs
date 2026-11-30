@@ -33,15 +33,13 @@ pub async fn toggle_system_proxy() -> Option<bool> {
     }
 
     let requested = !current;
-    let patch_result = notification::asking_for(
-        toggle_operation(requested),
-        Box::pin(super::patch_verge(
-            &IVerge {
-                enable_system_proxy: Some(requested),
-                ..IVerge::default()
-            },
-            false,
-        )),
+    let patch_result = super::patch_verge(
+        &IVerge {
+            enable_system_proxy: Some(requested),
+            ..IVerge::default()
+        },
+        false,
+        Some(toggle_operation(requested)),
     )
     .await;
 
@@ -81,6 +79,7 @@ pub async fn toggle_tun_mode(not_save_file: Option<bool>) -> bool {
             ..IVerge::default()
         },
         not_save_file.unwrap_or(false),
+        None,
     )
     .await
     {

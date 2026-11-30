@@ -19,11 +19,9 @@ pub async fn get_verge_config() -> CmdResult<SharedDraft<IVerge>> {
 #[specta::specta]
 pub async fn patch_verge_config(payload: IVerge) -> CmdResult {
     let operation = system_proxy_operation(&payload);
-    let result = match operation {
-        Some(operation) => notification::asking_for(operation, Box::pin(feat::patch_verge(&payload, false))).await,
-        None => feat::patch_verge(&payload, false).await,
-    };
-    result.map_err(|error| proxy_aware_error(&error).asking_for(operation))
+    feat::patch_verge(&payload, false, operation)
+        .await
+        .map_err(|error| proxy_aware_error(&error).asking_for(operation))
 }
 
 /// Extract a system proxy operation from a Verge patch.
