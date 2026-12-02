@@ -115,60 +115,73 @@ impl Hotkey {
         }
     }
 
+    /// Hotkey actions stay silent unless the user opts in: the tray icon already
+    /// reflects the new state.
+    async fn notify_if_enabled(event: NotificationEvent<'_>) {
+        if Config::verge()
+            .await
+            .latest_arc()
+            .enable_hotkey_notification
+            .unwrap_or(false)
+        {
+            notify_event(event).await;
+        }
+    }
+
     /// Execute the function associated with a hotkey function enum
     fn execute_function(function: HotkeyFunction) {
         match function {
             HotkeyFunction::OpenOrCloseDashboard => {
                 AsyncHandler::spawn(async move || {
                     crate::feat::open_or_close_dashboard().await;
-                    notify_event(NotificationEvent::DashboardToggled).await;
+                    Self::notify_if_enabled(NotificationEvent::DashboardToggled).await;
                 });
             }
             HotkeyFunction::ClashModeRule => {
                 AsyncHandler::spawn(async move || {
                     // 错误已在 change_clash_mode 内部记录，此处显式忽略返回值
                     let _ = feat::change_clash_mode("rule".into()).await;
-                    notify_event(NotificationEvent::ClashModeChanged { mode: "Rule" }).await;
+                    Self::notify_if_enabled(NotificationEvent::ClashModeChanged { mode: "Rule" }).await;
                 });
             }
             HotkeyFunction::ClashModeGlobal => {
                 AsyncHandler::spawn(async move || {
                     // 错误已在 change_clash_mode 内部记录，此处显式忽略返回值
                     let _ = feat::change_clash_mode("global".into()).await;
-                    notify_event(NotificationEvent::ClashModeChanged { mode: "Global" }).await;
+                    Self::notify_if_enabled(NotificationEvent::ClashModeChanged { mode: "Global" }).await;
                 });
             }
             HotkeyFunction::ClashModeDirect => {
                 AsyncHandler::spawn(async move || {
                     // 错误已在 change_clash_mode 内部记录，此处显式忽略返回值
                     let _ = feat::change_clash_mode("direct".into()).await;
-                    notify_event(NotificationEvent::ClashModeChanged { mode: "Direct" }).await;
+                    Self::notify_if_enabled(NotificationEvent::ClashModeChanged { mode: "Direct" }).await;
                 });
             }
             HotkeyFunction::ToggleSystemProxy => {
                 AsyncHandler::spawn(async move || {
                     if let Some(is_proxy_enabled) = feat::toggle_system_proxy().await {
-                        notify_event(NotificationEvent::SystemProxyToggled(is_proxy_enabled)).await;
+                        Self::notify_if_enabled(NotificationEvent::SystemProxyToggled(is_proxy_enabled)).await;
                     }
                 });
             }
             HotkeyFunction::ToggleTunMode => {
                 AsyncHandler::spawn(async move || {
                     let is_tun_enable = feat::toggle_tun_mode(None).await;
-                    notify_event(NotificationEvent::TunModeToggled(is_tun_enable)).await;
+                    Self::notify_if_enabled(NotificationEvent::TunModeToggled(is_tun_enable)).await;
                 });
             }
             HotkeyFunction::EntryLightweightMode => {
                 AsyncHandler::spawn(async move || {
                     entry_lightweight_mode().await;
-                    notify_event(NotificationEvent::LightweightModeEntered).await;
+                    Self::notify_if_enabled(NotificationEvent::LightweightModeEntered).await;
                 });
             }
             HotkeyFunction::ReactivateProfiles => {
                 AsyncHandler::spawn(async move || match feat::enhance_profiles().await {
                     Ok(outcome) if outcome.is_valid() => {
                         handle::Handle::refresh_clash();
-                        notify_event(NotificationEvent::ProfilesReactivated).await;
+                        Self::notify_if_enabled(NotificationEvent::ProfilesReactivated).await;
                     }
                     Ok(outcome) => {
                         let message = outcome.to_string();
@@ -193,7 +206,7 @@ impl Hotkey {
             }
             HotkeyFunction::Quit => {
                 AsyncHandler::spawn(async move || {
-                    notify_event(NotificationEvent::AppQuit).await;
+                    Self::notify_if_enabled(NotificationEvent::AppQuit).await;
                     feat::quit().await;
                 });
             }

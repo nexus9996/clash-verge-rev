@@ -695,7 +695,8 @@
     },
     "hotkey": {
       "toggles": {
-        "enableGlobal": "Глобаль Хоткейны кушу"
+        "enableGlobal": "Глобаль Хоткейны кушу",
+        "enableNotification": "Хоткей эшләгәндә хәбәр итү"
       },
       "title": "Клавиатура төймәләре (hotkey) көйләүләре",
       "functions": {

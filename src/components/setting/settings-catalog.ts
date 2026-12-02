@@ -508,6 +508,8 @@ const settingsCatalog: readonly SettingEntry[] = [
     'settings.modals.hotkey.functions.reactivateProfiles': 'hotkey viewer',
     'settings.modals.hotkey.toggles.enableGlobal':
       'settings.modals.hotkey.toggles.enableGlobal',
+    'settings.modals.hotkey.toggles.enableNotification':
+      'settings.modals.hotkey.toggles.enableNotification',
   }),
   ...group(advanced, {
     'settings.components.verge.advanced.fields.backupSetting':

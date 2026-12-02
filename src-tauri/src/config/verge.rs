@@ -116,6 +116,9 @@ pub struct IVerge {
 
     pub enable_global_hotkey: Option<bool>,
 
+    /// Whether a hotkey action raises a desktop notification.
+    pub enable_hotkey_notification: Option<bool>,
+
     #[specta(type = Option<crate::ipc::JsonValue>)]
     pub home_cards: Option<serde_json::Value>,
 
@@ -407,6 +410,7 @@ impl IVerge {
             tray_proxy_groups_display_mode: Some("default".into()),
             tray_inline_outbound_modes: Some(false),
             enable_global_hotkey: Some(true),
+            enable_hotkey_notification: Some(false),
             enable_auto_light_weight_mode: Some(false),
             auto_light_weight_minutes: Some(10),
             enable_dns_settings: Some(false),
@@ -483,6 +487,7 @@ impl IVerge {
         patch_opt_field!(self, patch, clash_core);
         patch_opt_field!(self, patch, hotkeys);
         patch_opt_field!(self, patch, enable_global_hotkey);
+        patch_opt_field!(self, patch, enable_hotkey_notification);
 
         patch_opt_field!(self, patch, auto_close_connection);
         patch_opt_field!(self, patch, auto_switch_selector_group);

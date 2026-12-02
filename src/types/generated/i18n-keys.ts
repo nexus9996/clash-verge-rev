@@ -869,6 +869,7 @@ export const translationKeys = [
   'settings.modals.webUI.errors.invalidServer',
   'settings.modals.webUI.errors.openFailed',
   'settings.modals.hotkey.toggles.enableGlobal',
+  'settings.modals.hotkey.toggles.enableNotification',
   'settings.modals.hotkey.title',
   'settings.modals.hotkey.functions.rule',
   'settings.modals.hotkey.functions.global',

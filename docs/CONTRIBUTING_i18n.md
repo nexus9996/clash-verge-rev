@@ -33,7 +33,7 @@ Because backend translations now live in their own directory, you no longer need
 
 ## Tooling for i18n contributors
 
-- `bun run i18n:format` → `bun scripts/cleanup-unused-i18n.mjs --align --apply`. It aligns key ordering, removes unused entries, and keeps all locales in lock-step with English across both JSON and YAML bundles.
+- `bun run i18n:format` → `bun scripts/cleanup-unused-i18n.mjs --align --apply`. It aligns key ordering, removes unused entries, and aligns every locale's key set to English across both JSON and YAML bundles. A key a locale does not carry is filled with the English value; a translation that already exists is never overwritten.
 - `bun run i18n:check` performs a dry-run audit of frontend and backend keys. It scans TS/TSX usage plus Rust `t!(...)` calls in `src-tauri/` and `crates/` to spot missing or extra entries.
 - `bun run i18n:types` regenerates `src/types/generated/i18n-keys.ts` and `src/types/generated/i18n-resources.ts`, ensuring TypeScript catches invalid key usage.
 - For dynamic keys that the analyzer cannot statically detect, add explicit references in code or update the script whitelist to avoid false positives.

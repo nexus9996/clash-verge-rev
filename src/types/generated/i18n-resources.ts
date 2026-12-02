@@ -1189,6 +1189,7 @@ export interface TranslationResources {
           title: string
           toggles: {
             enableGlobal: string
+            enableNotification: string
           }
         }
         liteMode: {

@@ -695,7 +695,8 @@
     },
     "hotkey": {
       "toggles": {
-        "enableGlobal": "启用全局热键"
+        "enableGlobal": "启用全局热键",
+        "enableNotification": "快捷键操作时通知"
       },
       "title": "热键设置",
       "functions": {

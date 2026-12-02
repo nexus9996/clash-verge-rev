@@ -695,7 +695,8 @@
     },
     "hotkey": {
       "toggles": {
-        "enableGlobal": "Ativar Atalho Global"
+        "enableGlobal": "Ativar Atalho Global",
+        "enableNotification": "Notificar ao usar atalhos"
       },
       "title": "Configurações de Atalhos",
       "functions": {

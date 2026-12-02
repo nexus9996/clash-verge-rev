@@ -695,7 +695,8 @@
     },
     "hotkey": {
       "toggles": {
-        "enableGlobal": "Aktifkan Hotkey Global"
+        "enableGlobal": "Aktifkan Hotkey Global",
+        "enableNotification": "Beri tahu saat pintasan digunakan"
       },
       "title": "Pengaturan Pintasan",
       "functions": {

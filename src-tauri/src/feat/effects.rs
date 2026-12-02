@@ -113,6 +113,7 @@ verge_registry! {
     clash_core => NoEffect;
     hotkeys => [Hotkey, TrayMenu];
     enable_global_hotkey => NoEffect;
+    enable_hotkey_notification => NoEffect;
     home_cards => NoEffect;
     auto_close_connection => NoEffect;
     auto_switch_selector_group => NoEffect;
