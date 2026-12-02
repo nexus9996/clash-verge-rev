@@ -90,7 +90,7 @@ export const DEFAULT_DNS_CONFIG = {
   listen: ':53',
   'enhanced-mode': 'fake-ip' as 'fake-ip' | 'redir-host',
   'fake-ip-range': '198.18.0.1/16',
-  'fake-ip-range6': 'fdfe:dcba:9876::1/64',
+  'fake-ip-range6': '2001:2::0/64',
   'fake-ip-filter-mode': 'blacklist' as 'blacklist' | 'whitelist',
   'prefer-h3': false,
   'respect-rules': false,

@@ -428,7 +428,7 @@ export function DnsViewer({ ref }: { ref?: Ref<DialogRef> }) {
               spellCheck="false"
               value={values.fakeIpRange6}
               onChange={handleChange('fakeIpRange6')}
-              placeholder="fdfe:dcba:9876::1/64"
+              placeholder="2001:2::0/64"
               sx={{ width: 200 }}
             />
           </Item>
