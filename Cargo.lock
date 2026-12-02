@@ -993,6 +993,7 @@ dependencies = [
  "clash-verge-media-unlock",
  "clash-verge-signal",
  "clash-verge-task",
+ "clash-verge-widget",
  "clash_verge_service_ipc",
  "criterion",
  "dark-light",
@@ -1129,6 +1130,19 @@ version = "0.1.0"
 dependencies = [
  "futures",
  "parking_lot 0.12.5",
+ "tokio",
+]
+
+[[package]]
+name = "clash-verge-widget"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "libc",
+ "log",
+ "scopeguard",
+ "serde",
+ "serde_json",
  "tokio",
 ]
 
