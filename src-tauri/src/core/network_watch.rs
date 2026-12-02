@@ -1,7 +1,8 @@
-//! Re-apply the system proxy when macOS gains or switches its primary network service.
+//! Re-apply the system proxy when macOS gains, switches or wakes past its primary network service.
 //!
 //! Proxy settings live per network service. A write that found no service wrote nothing, and a
-//! switch to another service leaves the proxy on the old one; both need the write repeated.
+//! switch to another service leaves the proxy on the old one; both need the write repeated. A wake
+//! can replace the service as well, and it drops the system DNS that TUN + fake-ip depends on.
 
 use crate::{
     config::Config,
@@ -11,7 +12,10 @@ use crate::{
 use clash_verge_logging::{Type, logging};
 use clash_verge_task::scheduled_task::{self, CoalescingJob};
 use parking_lot::Mutex;
-use std::sync::LazyLock;
+use std::{
+    sync::LazyLock,
+    time::{Duration, Instant, SystemTime},
+};
 use sysproxy::NetworkServiceMonitor;
 
 static MONITOR: Mutex<Option<NetworkServiceMonitor>> = Mutex::new(None);
@@ -46,6 +50,53 @@ pub fn start() {
             Type::Core,
             "could not watch the network; the proxy is not re-applied on changes: {error}"
         ),
+    }
+    start_wake_watch();
+}
+
+const WAKE_POLL: Duration = Duration::from_secs(10);
+/// Below this the two clocks agree on a normal tick, so it only takes a real sleep to reach it.
+const SLEEP_THRESHOLD: Duration = Duration::from_secs(60);
+/// The primary service is recreated asynchronously after a wake; a write before it exists is lost.
+const SERVICE_WAIT: Duration = Duration::from_secs(30);
+
+fn start_wake_watch() {
+    AsyncHandler::spawn(|| async {
+        let mut previous = (SystemTime::now(), Instant::now());
+        loop {
+            tokio::time::sleep(WAKE_POLL).await;
+            let current = (SystemTime::now(), Instant::now());
+            // This timer is suspended while the system sleeps, so the first tick after a wake is
+            // the one that finds the clocks apart.
+            if slept(previous, current) {
+                logging!(
+                    info,
+                    Type::Core,
+                    "woke from sleep; re-applying the system proxy and DNS"
+                );
+                AsyncHandler::spawn(|| async {
+                    wait_for_service().await;
+                    REAPPLY.request();
+                });
+            }
+            previous = current;
+        }
+    });
+}
+
+/// The wall clock keeps running while the machine sleeps; `Instant` does not.
+fn slept(previous: (SystemTime, Instant), current: (SystemTime, Instant)) -> bool {
+    let wall = current.0.duration_since(previous.0).unwrap_or_default();
+    wall.saturating_sub(current.1.duration_since(previous.1)) >= SLEEP_THRESHOLD
+}
+
+async fn wait_for_service() {
+    let deadline = Instant::now() + SERVICE_WAIT;
+    while Instant::now() < deadline {
+        if proxy_control::has_network_service().await {
+            return;
+        }
+        tokio::time::sleep(Duration::from_secs(2)).await;
     }
 }
 

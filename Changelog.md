@@ -102,6 +102,7 @@
 - macOS：从托盘打开主窗口时，窗口跟随当前桌面而不是跳转到旧桌面
 - macOS：修复 TUN + `redir-host` 时局域网 DNS 绕过 TUN、部分网站无法访问的问题
 - macOS：修复系统外观切换后原生标题栏偶尔仍停留在旧主题的问题
+- macOS：修复休眠唤醒后系统代理与系统 DNS 未重新应用，需重启应用才恢复
 - macOS：修复旧版 WebKit 上更新说明弹窗因正则 lookbehind 无法加载的问题
 - macOS：修复 Bigsur 上首页测速和流量图无法显示的问题
 - macOS：修复 TUN 模式下原有 DNS 被清除、关闭后 DNS 未恢复及联网后设置未生效
