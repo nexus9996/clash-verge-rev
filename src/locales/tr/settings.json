@@ -760,6 +760,7 @@
         "alreadyLatestVersion": "Zaten en yeni çekirdek sürümünü kullanıyorsunuz",
         "changeSuccess": "Çekirdek başarıyla değiştirildi",
         "changeFailed": "Çekirdek değiştirilemedi",
+        "coreNotInstalled": "Hedef çekirdek kurulu değil",
         "geoDataUpdated": "GeoData Güncellendi"
       },
       "clashService": {

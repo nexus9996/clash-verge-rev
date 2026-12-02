@@ -496,6 +496,11 @@ fn managed_core_path(core: &str) -> Result<PathBuf> {
     Ok(path)
 }
 
+/// Whether the sidecar for `core` sits next to the app executable.
+pub(crate) fn core_installed(core: &str) -> bool {
+    managed_core_path(core).is_ok_and(|path| path.exists())
+}
+
 /// Pins the package to the resolved version, so a release moving on mid-upgrade cannot 404.
 fn package_url(alpha: bool, version: &str) -> Result<std::string::String> {
     let asset = asset_base_name(alpha)?;

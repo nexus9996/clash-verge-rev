@@ -760,6 +760,7 @@
         "alreadyLatestVersion": "すでに最新のコアバージョンを使用しています。",
         "changeSuccess": "コアの切り替えに成功しました。",
         "changeFailed": "コアの切り替えに失敗しました。",
+        "coreNotInstalled": "対象のコアがインストールされていません",
         "geoDataUpdated": "GeoDataが更新されました。"
       },
       "clashService": {

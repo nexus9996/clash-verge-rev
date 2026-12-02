@@ -760,6 +760,7 @@
         "alreadyLatestVersion": "Já Está Usando a Versão Mais Recente do Núcleo",
         "changeSuccess": "Núcleo alterado com sucesso",
         "changeFailed": "Falha ao alterar o núcleo",
+        "coreNotInstalled": "O núcleo de destino não está instalado",
         "geoDataUpdated": "GeoData Atualizado"
       },
       "clashService": {

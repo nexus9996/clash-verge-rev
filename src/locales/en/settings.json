@@ -760,6 +760,7 @@
         "alreadyLatestVersion": "Already Using Latest Core Version",
         "changeSuccess": "Core changed successfully",
         "changeFailed": "Failed to change core",
+        "coreNotInstalled": "Target core is not installed",
         "geoDataUpdated": "GeoData Updated"
       },
       "clashService": {

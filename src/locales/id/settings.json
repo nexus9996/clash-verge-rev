@@ -760,6 +760,7 @@
         "alreadyLatestVersion": "Sudah menggunakan versi inti terbaru",
         "changeSuccess": "Inti berhasil diubah",
         "changeFailed": "Gagal mengubah inti",
+        "coreNotInstalled": "Core tujuan tidak terpasang",
         "geoDataUpdated": "GeoData Diperbarui"
       },
       "clashService": {

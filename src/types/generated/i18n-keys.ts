@@ -912,6 +912,7 @@ export const translationKeys = [
   'settings.feedback.notifications.clash.alreadyLatestVersion',
   'settings.feedback.notifications.clash.changeSuccess',
   'settings.feedback.notifications.clash.changeFailed',
+  'settings.feedback.notifications.clash.coreNotInstalled',
   'settings.feedback.notifications.clash.geoDataUpdated',
   'settings.feedback.notifications.clashService.appDataNotOwned',
   'settings.feedback.notifications.clashService.installSuccess',

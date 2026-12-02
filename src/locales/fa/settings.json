@@ -760,6 +760,7 @@
         "alreadyLatestVersion": "در حال حاضر از آخرین نسخه هسته استفاده می‌کنید",
         "changeSuccess": "هسته با موفقیت تغییر کرد",
         "changeFailed": "تغییر هسته ناموفق بود",
+        "coreNotInstalled": "هسته هدف نصب نشده است",
         "geoDataUpdated": "GeoData به‌روزرسانی شد"
       },
       "clashService": {

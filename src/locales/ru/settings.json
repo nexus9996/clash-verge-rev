@@ -760,6 +760,7 @@
         "alreadyLatestVersion": "Вы уже используете последнюю версию ядра",
         "changeSuccess": "Ядро успешно изменено",
         "changeFailed": "Не удалось сменить ядро",
+        "coreNotInstalled": "Целевое ядро не установлено",
         "geoDataUpdated": "Файлы GeoData обновлены"
       },
       "clashService": {

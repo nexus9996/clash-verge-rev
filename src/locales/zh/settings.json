@@ -760,6 +760,7 @@
         "alreadyLatestVersion": "已经是最新内核版本",
         "changeSuccess": "内核切换成功",
         "changeFailed": "无法切换内核",
+        "coreNotInstalled": "目标内核未安装",
         "geoDataUpdated": "已更新 GeoData"
       },
       "clashService": {

@@ -65,6 +65,7 @@ const CODED_ERROR_TRANSLATION_KEYS: Readonly<Record<string, TranslationKey>> = {
     'settings.feedback.errors.clash.configUpdateFailed',
   CLASH_MODE_UPDATE_FAILED: 'settings.feedback.errors.clash.modeUpdateFailed',
   CORE_CHANGE_FAILED: 'settings.feedback.notifications.clash.changeFailed',
+  CORE_NOT_INSTALLED: 'settings.feedback.notifications.clash.coreNotInstalled',
   CORE_RESTART_FAILED: 'settings.feedback.errors.clash.restartFailed',
   CORE_START_FAILED: 'settings.feedback.errors.clash.startFailed',
   CORE_STOP_FAILED: 'settings.feedback.errors.clash.stopFailed',

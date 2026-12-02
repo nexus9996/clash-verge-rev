@@ -928,6 +928,7 @@ export interface TranslationResources {
             alreadyLatestVersion: string
             changeFailed: string
             changeSuccess: string
+            coreNotInstalled: string
             geoDataUpdated: string
             restartSuccess: string
             versionUpdated: string

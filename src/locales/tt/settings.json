@@ -760,6 +760,7 @@
         "alreadyLatestVersion": "Сез инде ядроның соңгы версиясен кулланасыз",
         "changeSuccess": "Ядро уңышлы алыштырылды",
         "changeFailed": "Ядро алыштыру уңышсыз булды",
+        "coreNotInstalled": "Максат ядросы урнаштырылмаган",
         "geoDataUpdated": "GeoData яңартылды"
       },
       "clashService": {

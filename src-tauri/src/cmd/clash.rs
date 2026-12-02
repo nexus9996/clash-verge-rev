@@ -1,4 +1,4 @@
-use super::{CmdResult, CommandFailure, WithErrorCode as _, proxy_aware_coded_error, proxy_aware_error};
+use super::{CmdResult, CommandFailure, WithErrorCode as _, coded_error, proxy_aware_coded_error, proxy_aware_error};
 use crate::core::notify::NoticeStatus;
 use crate::feat;
 use crate::utils::{dirs, yaml_emitter};
@@ -71,6 +71,12 @@ pub async fn get_clash_mode() -> CmdResult<Option<std::string::String>> {
 pub async fn change_clash_core(clash_core: std::string::String) -> CmdResult<Option<CommandFailure>> {
     let clash_core: String = clash_core.into();
     logging!(info, Type::Config, "changing core to {clash_core}");
+
+    if !feat::core_installed(clash_core.as_str()) {
+        logging!(warn, Type::Core, "requested core is not installed: {clash_core}");
+        handle::Handle::notice(NoticeStatus::ConfigCoreChangeError, clash_core.as_str());
+        return Ok(Some(coded_error("CORE_NOT_INSTALLED", clash_core.as_str())));
+    }
 
     match CoreManager::global().change_core(&clash_core).await {
         Ok(_) => {

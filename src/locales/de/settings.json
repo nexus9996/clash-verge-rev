@@ -760,6 +760,7 @@
         "alreadyLatestVersion": "Bereits die neueste Kernversion in Verwendung",
         "changeSuccess": "Kern erfolgreich gewechselt",
         "changeFailed": "Kernwechsel fehlgeschlagen",
+        "coreNotInstalled": "Ziel-Kernel ist nicht installiert",
         "geoDataUpdated": "Geo-Daten wurden aktualisiert"
       },
       "clashService": {
