@@ -18,3 +18,6 @@ target
 
 # pnpm lockfile from upstream dev; local manages dependencies with bun (bun.lock)
 pnpm-lock.yaml
+
+# Local environment files
+.env
