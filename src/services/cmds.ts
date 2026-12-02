@@ -324,9 +324,9 @@ export async function downloadClashCore(
   clashCore: string,
   onEvent: (event: DownloadEvent) => void,
 ) {
-  const channel = new Channel<DownloadEvent>()
-  channel.onmessage = onEvent
-  return commands.downloadClashCore(clashCore, channel)
+  const events = new Channel<DownloadEvent>()
+  events.onmessage = onEvent
+  return commands.downloadClashCore(clashCore, events)
 }
 
 export async function cancelClashCoreDownload() {

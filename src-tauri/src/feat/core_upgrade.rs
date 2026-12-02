@@ -322,7 +322,7 @@ async fn download_package_from_any_proxy(
     let mut last_error = None;
 
     for proxy in [ProxyType::Localhost, ProxyType::System, ProxyType::None] {
-        match download_package(proxy, alpha, version, on_event).await {
+        match download_package(proxy, &url, on_event).await {
             Ok(bytes) => return Ok((proxy, bytes)),
             Err(error) => {
                 logging!(
@@ -361,7 +361,7 @@ pub async fn upgrade_core(force: bool) -> Result<CoreUpgradeReport> {
         return Ok(CoreUpgradeReport { upgraded: false });
     }
 
-    let package = download_package(proxy, alpha, &latest, &|_| {}).await?;
+    let package = download_package(proxy, &package_url(alpha, &latest)?, &|_| {}).await?;
     install_managed_core(&target, package, &latest, &installed).await
 }
 
@@ -503,7 +503,7 @@ pub async fn download_core(core: &str, on_event: impl Fn(DownloadEvent) + Sync) 
     let _serialized = UPGRADE_LOCK
         .try_lock()
         .context("another core upgrade or download is in progress")?;
-    let target = dirs::clash_core_path(core)?;
+    let target = dirs::clash_core_download_path(core)?;
     if target.is_file() {
         return Ok(true);
     }
@@ -532,7 +532,8 @@ async fn install_core(core: &str, target: &Path, on_event: &(dyn Fn(DownloadEven
     let alpha = core.ends_with("-alpha");
     let (proxy, latest) = resolve_latest_version(alpha).await?;
     logging!(debug, Type::Core, "core download: {latest} resolved via {proxy:?}");
-    let package = download_package(proxy, alpha, &latest, on_event).await?;
+    let package = download_package(proxy, &package_url(alpha, &latest)?, on_event).await?;
+
     if let Some(directory) = target.parent() {
         std::fs::create_dir_all(directory).with_context(|| format!("failed to create {}", directory.display()))?;
     }
@@ -646,19 +647,20 @@ fn is_usable_version(version: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))
 }
 
-async fn download_package(
-    proxy: ProxyType,
-    alpha: bool,
-    version: &str,
-    on_event: &(dyn Fn(DownloadEvent) + Sync),
-) -> Result<Vec<u8>> {
-    let url = package_url(alpha, version)?;
+/// A core reports its own build, which may carry build metadata (`+sha.9cd312b`).
+/// Versions read from the network never carry it, so only the reported form is
+/// allowed the `+` suffix.
+fn is_reported_version(version: &str) -> bool {
+    version.split('+').next().is_some_and(is_usable_version)
+}
+
+async fn download_package(proxy: ProxyType, url: &str, on_event: &(dyn Fn(DownloadEvent) + Sync)) -> Result<Vec<u8>> {
     logging!(info, Type::Core, "core upgrade: downloading {url}");
 
     let started = AtomicBool::new(false);
     let package = NetworkManager::new()
         .get_bytes(
-            &url,
+            url,
             proxy,
             PACKAGE_STALL_SECS,
             MAX_PACKAGE_BYTES,
@@ -709,7 +711,7 @@ fn stage_core(target: &Path, package: &[u8], version: &str) -> Result<StagedCore
     let (path, mut file) = create_staging_file(&directory, core_name)?;
     let staged = StagedCore { path, elevated };
 
-    unpack(package, &mut file).with_context(|| format!("failed to unpack the core package for {version}"))?;
+    unpack(package, &mut file).context("failed to unpack the core package")?;
 
     #[cfg(unix)]
     {
@@ -1034,7 +1036,10 @@ pub(crate) async fn read_core_version_async(path: &Path) -> Result<std::string::
         .unwrap_or_else(|join| Err(anyhow!("core version task failed: {join}")))
 }
 
-/// Parses the version out of `Mihomo Meta v1.19.30 darwin arm64 with go1.22.12 ...`.
+/// Parses the version out of a core's own `-v` output. Mihomo prints
+/// `Mihomo Meta v1.19.30 darwin arm64 with go1.22.12 ...`, so the version is
+/// the first token that looks like one: an optional `v`, a digit, then only
+/// version characters.
 pub(crate) fn read_core_version(path: &Path) -> Result<std::string::String> {
     let output = new_command(path)
         .arg("-v")
@@ -1046,11 +1051,19 @@ pub(crate) fn read_core_version(path: &Path) -> Result<std::string::String> {
     }
 
     let stdout = String::from_utf8_lossy(&output.stdout);
-    stdout
+    reported_version(&stdout).with_context(|| format!("unexpected version output from {}: {stdout}", path.display()))
+}
+
+fn reported_version(output: &str) -> Option<std::string::String> {
+    output
         .split_whitespace()
-        .nth(2)
+        .find(|token| looks_like_version(token))
         .map(str::to_owned)
-        .with_context(|| format!("unexpected version output from {}: {stdout}", path.display()))
+}
+
+fn looks_like_version(token: &str) -> bool {
+    let version = token.strip_prefix('v').unwrap_or(token);
+    version.starts_with(|c: char| c.is_ascii_digit()) && is_reported_version(version)
 }
 
 #[cfg(test)]
@@ -1058,7 +1071,8 @@ pub(crate) fn read_core_version(path: &Path) -> Result<std::string::String> {
 mod tests {
     use super::{
         BoundedWriter, GithubAsset, GithubRelease, MAX_INDEX_BYTES, expected_asset_name, index_body_within_limit,
-        installable_release_versions, is_usable_version, package_url, unpack_with_limit, usable_channel_version,
+        installable_release_versions, is_reported_version, is_usable_version, package_url, reported_version,
+        unpack_with_limit, usable_channel_version,
     };
     use std::fs::File;
 
@@ -1159,6 +1173,25 @@ mod tests {
         assert!(index_body_within_limit(2_685_191));
         assert!(index_body_within_limit(7_271_645));
         assert!(!index_body_within_limit(MAX_INDEX_BYTES + 1));
+    }
+
+    // A core's reported build may append build metadata and must still be installable.
+    #[test]
+    fn reported_build_metadata_is_an_acceptable_core_version() {
+        assert!(is_reported_version("0.10.12"));
+        assert!(is_reported_version("0.10.12-alpha+sha.9cd312b"));
+        assert!(!is_reported_version(""));
+        assert!(!is_reported_version("+sha.9cd312b"));
+        assert!(!is_reported_version("0.10/bad"));
+    }
+
+    #[test]
+    fn versions_are_found_in_core_output() {
+        let mihomo =
+            "Mihomo Meta v1.19.34 darwin arm64 with go1.22.12 Wed Nov 11 06:56:23 UTC 2026\nUse tags: with_gvisor\n";
+        assert_eq!(reported_version(mihomo).as_deref(), Some("v1.19.34"));
+        assert_eq!(reported_version("core 0.10.12\n").as_deref(), Some("0.10.12"));
+        assert_eq!(reported_version("no version in this output\n"), None);
     }
 
     #[test]

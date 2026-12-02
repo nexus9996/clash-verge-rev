@@ -14,7 +14,6 @@ import { useLockFn } from 'ahooks'
 import type { Ref } from 'react'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { closeAllConnections } from 'tauri-plugin-mihomo-api'
 
 import { BaseDialog, DialogRef } from '@/components/base'
 import { useClash, useClashInfo } from '@/hooks/use-clash'
@@ -76,10 +75,6 @@ export function ClashCoreViewer({ ref }: { ref?: Ref<DialogRef> }) {
   const switchCore = async (core: string) => {
     try {
       setChangingCore(core)
-      void mutate(() => closeAllConnections(), {
-        id: 'close-all-connections',
-        errorNotice: false,
-      })
       const result = await mutate(() => changeClashCore(core), {
         id: 'change-clash-core',
         errorNotice: false,
@@ -89,12 +84,10 @@ export function ClashCoreViewer({ ref }: { ref?: Ref<DialogRef> }) {
 
       if (errorMsg) {
         showNotice.error(errorMsg)
-        setChangingCore(null)
         return
       }
 
       mutateVerge()
-      await new Promise((resolve) => setTimeout(resolve, 500))
       invalidateClashConfig()
       mutateVersion()
     } catch (err) {
@@ -130,19 +123,22 @@ export function ClashCoreViewer({ ref }: { ref?: Ref<DialogRef> }) {
     try {
       const result = await mutate(
         () =>
-          downloadClashCore(core, (event) => {
-            if (event.event === 'Started') {
-              setDownload({
-                downloaded: 0,
-                total: event.data.contentLength ?? 0,
-              })
-            } else if (event.event === 'Progress') {
-              setDownload((prev) => ({
-                ...prev,
-                downloaded: prev.downloaded + event.data.chunkLength,
-              }))
-            }
-          }),
+          downloadClashCore(
+            core,
+            (event) => {
+              if (event.event === 'Started') {
+                setDownload({
+                  downloaded: 0,
+                  total: event.data.contentLength ?? 0,
+                })
+              } else if (event.event === 'Progress') {
+                setDownload((prev) => ({
+                  ...prev,
+                  downloaded: prev.downloaded + event.data.chunkLength,
+                }))
+              }
+            },
+          ),
         { id: 'download-clash-core' },
       )
       // false means the download was cancelled
@@ -244,7 +240,7 @@ export function ClashCoreViewer({ ref }: { ref?: Ref<DialogRef> }) {
             {changingCore === each.core ? (
               <CircularProgress size={20} sx={{ mr: 1 }} />
             ) : (
-              <Chip label={t(each.chipKey)} size="small" />
+              each.chipKey && <Chip label={t(each.chipKey)} size="small" />
             )}
           </ListItemButton>
         ))}
@@ -260,11 +256,15 @@ export function ClashCoreViewer({ ref }: { ref?: Ref<DialogRef> }) {
         onCancel={onCancelDownload}
         onClose={downloading ? undefined : onCancelDownload}
       >
-        <Typography variant="body2">
-          {t('settings.modals.clashCore.download.message', {
-            name: VALID_CORE.find((each) => each.core === downloadCore)?.name,
-          })}
-        </Typography>
+        {/* Reopening this dialog for the selected core only switches the release, so the
+            install explanation would contradict the running core. */}
+        {downloadCore !== clash_core && (
+          <Typography variant="body2">
+            {t('settings.modals.clashCore.download.message', {
+              name: VALID_CORE.find((each) => each.core === downloadCore)?.name,
+            })}
+          </Typography>
+        )}
         {downloading && (
           <>
             <LinearProgress

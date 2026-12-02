@@ -60,7 +60,7 @@ app_home_dir = dirs::data_dir() / APP_ID
 
 | 字段 | 默认值 | 说明 |
 | --- | --- | --- |
-| `clash_core` | `verge-mihomo` | 可选 `verge-mihomo-alpha`（按需下载）、`clash-rs` |
+| `clash_core` | `verge-mihomo` | 可选 `verge-mihomo-alpha`（按需下载） |
 | `theme_mode` | `system` | 跟随系统 |
 | `language` | 系统语言 | 见 [07](07-shell-settings-i18n.md) |
 | `start_page` | `/` | 启动页，旧值 `/home` 会重写为 `/` |

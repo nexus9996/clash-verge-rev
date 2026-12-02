@@ -2,8 +2,8 @@
 
 ## 1. 内核进程
 
-- 路径由 `dirs::clash_core_path` 统一解析，`clash_core` 决定取哪一个：`verge-mihomo` 随包，位于应用可执行文件旁边（Tauri sidecar）；`verge-mihomo-alpha` 按需下载，位于 `<data_dir>/<APP_ID>-cores/`；`clash-rs` 是可选的 sidecar（就绪探针超时 120 s）；其他值报 `invalid clash core: {value}`。
-- 未下载的 `verge-mihomo-alpha` 在切换时由 `download_clash_core` 下载，进度经 `Channel<DownloadEvent>` 回传，可取消；包走与内核升级相同的「探测可用路由 → 下载 → 暂存 → 原子发布」路径。
+- 路径由 `dirs::clash_core_path` 统一解析，`clash_core` 决定取哪一个：`verge-mihomo` 随包，位于应用可执行文件旁边（Tauri sidecar）；`verge-mihomo-alpha` 按需下载，位于 `<data_dir>/<APP_ID>-cores/`；其他值报 `invalid clash core: {value}`。
+- 未下载的 `verge-mihomo-alpha` 在切换时由 `download_clash_core` 下载，进度经 `Channel<DownloadEvent>` 回传，可取消；包走与内核升级相同的「探测可用路由 → 下载 → 暂存 → 原子发布」路径，先取 `version.txt` 决定版本号再下载压缩包。
 - 启动时若选中的内核不在其路径上（从随包 Alpha 的旧版本升级、或恢复备份后），自动退回 `verge-mihomo` 并记下一次性提示，由 `take_core_fallback_notice` 取走。
 - 启动参数：`-d <app_home> -f <app_home>/clash-verge.yaml`，控制器走 Unix socket / 命名管道（见 [02](02-config-and-data.md)）。
 - Service 模式使用复制到服务目录内的同版本二进制，不再用应用目录中的那份。切换到下载得到的内核时，若 Service 尚未批准同一份字节，先经 `ensure_approved_core` 提交审批。
@@ -51,7 +51,7 @@ stop_core    → 先关系统代理与守卫，再停内核
 
 ## 5. Service 模式
 
-Service 是独立安装的系统服务 `clash-verge-service`，负责以特权身份运行内核与 TUN。
+Service 是独立安装的系统服务 `clash-verge-service`，负责以特权身份运行 Mihomo 内核与 TUN。
 
 | 命令 | 结果 |
 | --- | --- |

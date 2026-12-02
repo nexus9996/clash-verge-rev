@@ -91,12 +91,27 @@ pub fn clash_core_path(core: &str) -> Result<PathBuf> {
     );
     let name = format!("{core}{}", std::env::consts::EXE_SUFFIX);
     if crate::config::IVerge::SIDECAR_CLASH_CORES.contains(&core) {
-        Ok(std::env::current_exe()?.with_file_name(name))
-    } else {
-        ::dirs::data_dir()
-            .map(|root| root.join(format!("{APP_ID}-cores")).join(name))
-            .ok_or_else(|| anyhow::anyhow!("Failed to get the core directory"))
+        return Ok(std::env::current_exe()?.with_file_name(name));
     }
+
+    let downloaded = clash_core_download_path(core)?;
+    Ok(downloaded)
+}
+
+/// Where a downloaded core is installed; sidecar cores are shipped with the app instead.
+pub fn clash_core_download_path(core: &str) -> Result<PathBuf> {
+    anyhow::ensure!(
+        crate::config::IVerge::VALID_CLASH_CORES.contains(&core),
+        "invalid clash core: {core}"
+    );
+    anyhow::ensure!(
+        !crate::config::IVerge::SIDECAR_CLASH_CORES.contains(&core),
+        "clash core {core} ships with the app"
+    );
+    let name = format!("{core}{}", std::env::consts::EXE_SUFFIX);
+    ::dirs::data_dir()
+        .map(|root| root.join(format!("{APP_ID}-cores")).join(name))
+        .ok_or_else(|| anyhow::anyhow!("Failed to get the core directory"))
 }
 
 pub fn app_logs_dir() -> Result<PathBuf> {
