@@ -7,7 +7,7 @@
 - 错误模式：`ErrorHandlingMode::Throw` —— 失败以异常抛出，前端 `try/catch` 或统一错误处理。
 - 大整数按 number 传给前端（`dangerously_cast_bigints_to_number`）。
 
-共 **107** 个命令，全部返回 `CmdResult<T> = Result<T, CommandFailure>`。
+共 **111** 个命令，全部返回 `CmdResult<T> = Result<T, CommandFailure>`。
 
 ## 2. 命令清单
 
@@ -38,7 +38,7 @@
 | `cancel_update_download` | 取消下载 |
 | `download_icon_cache` / `copy_icon_file` | 订阅图标缓存 |
 
-### 内核与 Clash 配置（23）
+### 内核与 Clash 配置（27）
 
 | 命令 | 说明 |
 | --- | --- |
@@ -50,6 +50,8 @@
 | `change_clash_core` | 切换内核版本 |
 | `restart_core` | 重启内核 |
 | `upgrade_clash_core` / `get_core_versions` / `install_core_version` | 内核升级与版本目录 |
+| `is_clash_core_installed` / `download_clash_core` / `cancel_clash_core_download` | 按需下载随包之外的内核 |
+| `take_core_fallback_notice` | 取走启动时的内核回退提示 |
 | `http_get_text` | 后端发起 HTTP（可走代理） |
 | `test_delay` | 单 URL 延迟测试 |
 | `get_rules_extra` / `update_rules_disable` | 规则附加信息 / 禁用规则 |

@@ -13,8 +13,8 @@
 #[cfg(target_os = "linux")]
 use crate::core::service::{SERVICE_MANAGER, ServiceStatus};
 use crate::{
-    config::Config,
-    core::{CoreManager, manager::RunningMode},
+    config::{Config, IVerge},
+    core::{CoreManager, manager::RunningMode, updater::DownloadEvent},
     utils::{
         dirs,
         network::{NetworkManager, ProxyType},
@@ -23,23 +23,24 @@ use crate::{
 use anyhow::{Context as _, Result, anyhow, bail};
 use clash_verge_logging::{Type, logging};
 use std::{
-    env::current_exe,
     ffi::OsStr,
     fs::File,
     path::{Path, PathBuf},
     process::Command,
     sync::{
         Mutex,
-        atomic::{AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
     },
     time::{Duration, Instant},
 };
+use tokio_util::sync::CancellationToken;
 
 const RELEASE_VERSION_URL: &str = "https://github.com/MetaCubeX/mihomo/releases/latest/download/version.txt";
 const ALPHA_BASE_URL: &str = "https://github.com/MetaCubeX/mihomo/releases/download/Prerelease-Alpha";
 const RELEASE_DOWNLOAD_URL: &str = "https://github.com/MetaCubeX/mihomo/releases/download";
 const VERSION_TIMEOUT_SECS: u64 = 20;
-const PACKAGE_TIMEOUT_SECS: u64 = 300;
+/// A slow but steady route may finish the package; only a stall means the route is dead.
+const PACKAGE_STALL_SECS: u64 = 30;
 /// Well above any real core package, low enough that a wrong response cannot exhaust memory.
 const MAX_PACKAGE_BYTES: usize = 64 * 1024 * 1024;
 /// A compressed package can expand far beyond its download; cap the unpacked core as well.
@@ -85,6 +86,7 @@ impl<W: std::io::Write> std::io::Write for BoundedWriter<W> {
 static STAGING_GENERATION: AtomicU64 = AtomicU64::new(0);
 /// `.rollback` and `.old` are fixed paths, so two upgrades must not overlap.
 static UPGRADE_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+static DOWNLOAD_CANCEL: parking_lot::Mutex<Option<CancellationToken>> = parking_lot::Mutex::new(None);
 
 #[derive(Debug, serde::Serialize, specta::Type)]
 pub struct CoreUpgradeReport {
@@ -170,7 +172,7 @@ struct GithubAsset {
 pub async fn get_core_versions() -> Result<CoreVersionCatalog> {
     let core = Config::verge().await.latest_arc().get_valid_clash_core();
     let alpha = core.ends_with("-alpha");
-    let target = managed_core_path(&core)?;
+    let target = dirs::clash_core_path(&core)?;
     let installed = read_core_version_async(&target).await.ok();
 
     let versions = if alpha {
@@ -205,7 +207,7 @@ pub async fn install_core_version(version: std::string::String) -> Result<CoreUp
         bail!("version {version:?} is not installable for the selected core channel");
     }
 
-    let target = managed_core_path(&core)?;
+    let target = dirs::clash_core_path(&core)?;
     let installed = read_core_version_async(&target).await.unwrap_or_default();
     tracing::Span::current().record("from", tracing::field::display(&installed));
 
@@ -213,7 +215,7 @@ pub async fn install_core_version(version: std::string::String) -> Result<CoreUp
         return Ok(CoreUpgradeReport { upgraded: false });
     }
 
-    let (proxy, package) = download_package_from_any_proxy(alpha, &version).await?;
+    let (proxy, package) = download_package_from_any_proxy(alpha, &version, &|_| {}).await?;
     logging!(
         info,
         Type::Core,
@@ -311,15 +313,16 @@ async fn fetch_release_index() -> Result<Vec<GithubRelease>> {
     Err(last_error.unwrap_or_else(|| anyhow!("failed to fetch the mihomo release index")))
 }
 
-async fn download_package_from_any_proxy(alpha: bool, version: &str) -> Result<(ProxyType, Vec<u8>)> {
+async fn download_package_from_any_proxy(
+    alpha: bool,
+    version: &str,
+    on_event: &(dyn Fn(DownloadEvent) + Sync),
+) -> Result<(ProxyType, Vec<u8>)> {
     let url = package_url(alpha, version)?;
     let mut last_error = None;
 
     for proxy in [ProxyType::Localhost, ProxyType::System, ProxyType::None] {
-        match NetworkManager::new()
-            .get_bytes(&url, proxy, Some(PACKAGE_TIMEOUT_SECS), MAX_PACKAGE_BYTES)
-            .await
-        {
+        match download_package(proxy, alpha, version, on_event).await {
             Ok(bytes) => return Ok((proxy, bytes)),
             Err(error) => {
                 logging!(
@@ -340,7 +343,7 @@ pub async fn upgrade_core(force: bool) -> Result<CoreUpgradeReport> {
     let core = Config::verge().await.latest_arc().get_valid_clash_core();
     tracing::Span::current().record("core", tracing::field::display(&core));
     let alpha = core.ends_with("-alpha");
-    let target = managed_core_path(&core)?;
+    let target = dirs::clash_core_path(&core)?;
 
     // A core already broken by the in-place updater cannot report a version; upgrading is the repair.
     let installed = read_core_version_async(&target).await.unwrap_or_else(|error| {
@@ -358,7 +361,7 @@ pub async fn upgrade_core(force: bool) -> Result<CoreUpgradeReport> {
         return Ok(CoreUpgradeReport { upgraded: false });
     }
 
-    let package = download_package(proxy, alpha, &latest).await?;
+    let package = download_package(proxy, alpha, &latest, &|_| {}).await?;
     install_managed_core(&target, package, &latest, &installed).await
 }
 
@@ -486,19 +489,54 @@ async fn service_installed() -> bool {
     )
 }
 
-/// The sidecar next to the app executable. On macOS development builds the Service runs a
-/// staged copy of this file, so writing here is what makes an upgrade survive the next start.
-fn managed_core_path(core: &str) -> Result<PathBuf> {
-    let extension = if cfg!(windows) { ".exe" } else { "" };
-    let path = current_exe()
-        .context("failed to locate the current executable")?
-        .with_file_name(format!("{core}{extension}"));
-    Ok(path)
+/// Whether `core` is present where the app launches it from.
+pub(crate) fn core_installed(core: &str) -> bool {
+    dirs::clash_core_path(core).is_ok_and(|path| path.is_file())
 }
 
-/// Whether the sidecar for `core` sits next to the app executable.
-pub(crate) fn core_installed(core: &str) -> bool {
-    managed_core_path(core).is_ok_and(|path| path.exists())
+/// Installs a core that is not bundled with the app; returns false when cancelled.
+pub async fn download_core(core: &str, on_event: impl Fn(DownloadEvent) + Sync) -> Result<bool> {
+    if IVerge::SIDECAR_CLASH_CORES.contains(&core) || !IVerge::VALID_CLASH_CORES.contains(&core) {
+        bail!("clash core {core} cannot be downloaded");
+    }
+    // A download waiting here has no cancel token yet, so it must not queue behind an upgrade.
+    let _serialized = UPGRADE_LOCK
+        .try_lock()
+        .context("another core upgrade or download is in progress")?;
+    let target = dirs::clash_core_path(core)?;
+    if target.is_file() {
+        return Ok(true);
+    }
+
+    let cancel = CancellationToken::new();
+    *DOWNLOAD_CANCEL.lock() = Some(cancel.clone());
+    let installed = tokio::select! {
+        installed = install_core(core, &target, &on_event) => installed,
+        () = cancel.cancelled() => Ok(()),
+    };
+    DOWNLOAD_CANCEL.lock().take();
+    installed?;
+    // A cancel that raced the last poll still wins.
+    Ok(!cancel.is_cancelled())
+}
+
+pub fn cancel_core_download() {
+    // Cancelled under the lock, so the state `download_core` reads after taking the token back is final.
+    let mut slot = DOWNLOAD_CANCEL.lock();
+    if let Some(cancel) = slot.take() {
+        cancel.cancel();
+    }
+}
+
+async fn install_core(core: &str, target: &Path, on_event: &(dyn Fn(DownloadEvent) + Sync)) -> Result<()> {
+    let alpha = core.ends_with("-alpha");
+    let (proxy, latest) = resolve_latest_version(alpha).await?;
+    logging!(debug, Type::Core, "core download: {latest} resolved via {proxy:?}");
+    let package = download_package(proxy, alpha, &latest, on_event).await?;
+    if let Some(directory) = target.parent() {
+        std::fs::create_dir_all(directory).with_context(|| format!("failed to create {}", directory.display()))?;
+    }
+    stage_core(target, &package, &latest)?.publish(target)
 }
 
 /// Pins the package to the resolved version, so a release moving on mid-upgrade cannot 404.
@@ -608,14 +646,33 @@ fn is_usable_version(version: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))
 }
 
-async fn download_package(proxy: ProxyType, alpha: bool, version: &str) -> Result<Vec<u8>> {
+async fn download_package(
+    proxy: ProxyType,
+    alpha: bool,
+    version: &str,
+    on_event: &(dyn Fn(DownloadEvent) + Sync),
+) -> Result<Vec<u8>> {
     let url = package_url(alpha, version)?;
     logging!(info, Type::Core, "core upgrade: downloading {url}");
 
-    NetworkManager::new()
-        .get_bytes(&url, proxy, Some(PACKAGE_TIMEOUT_SECS), MAX_PACKAGE_BYTES)
+    let started = AtomicBool::new(false);
+    let package = NetworkManager::new()
+        .get_bytes(
+            &url,
+            proxy,
+            PACKAGE_STALL_SECS,
+            MAX_PACKAGE_BYTES,
+            &|chunk_length, content_length| {
+                if !started.swap(true, Ordering::Relaxed) {
+                    on_event(DownloadEvent::Started { content_length });
+                }
+                on_event(DownloadEvent::Progress { chunk_length });
+            },
+        )
         .await
-        .with_context(|| format!("failed to download {url}"))
+        .with_context(|| format!("failed to download {url}"))?;
+    on_event(DownloadEvent::Finished);
+    Ok(package)
 }
 
 /// A staged core that is removed unless publishing renamed it away.

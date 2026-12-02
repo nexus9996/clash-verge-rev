@@ -159,29 +159,10 @@ async function updateHashCache(targetPath) {
 }
 
 // Mihomo release maps
-const META_ALPHA_VERSION_URL =
-  'https://github.com/MetaCubeX/mihomo/releases/download/Prerelease-Alpha/version.txt'
-const META_ALPHA_URL_PREFIX = `https://github.com/MetaCubeX/mihomo/releases/download/Prerelease-Alpha`
-let META_ALPHA_VERSION
-
 const META_VERSION_URL =
   'https://github.com/MetaCubeX/mihomo/releases/latest/download/version.txt'
 const META_URL_PREFIX = `https://github.com/MetaCubeX/mihomo/releases/download`
 let META_VERSION
-
-const META_ALPHA_MAP = {
-  'win32-x64': 'mihomo-windows-amd64-v2',
-  'win32-ia32': 'mihomo-windows-386',
-  'win32-arm64': 'mihomo-windows-arm64',
-  'darwin-x64': 'mihomo-darwin-amd64-v1-go122',
-  'darwin-arm64': 'mihomo-darwin-arm64-go122',
-  'linux-x64': 'mihomo-linux-amd64-v2',
-  'linux-ia32': 'mihomo-linux-386',
-  'linux-arm64': 'mihomo-linux-arm64',
-  'linux-arm': 'mihomo-linux-armv7',
-  'linux-riscv64': 'mihomo-linux-riscv64',
-  'linux-loong64': 'mihomo-linux-loong64',
-}
 
 const META_MAP = {
   'win32-x64': 'mihomo-windows-amd64-v2',
@@ -198,40 +179,6 @@ const META_MAP = {
 }
 
 // Release discovery
-async function getLatestAlphaVersion() {
-  if (!FORCE) {
-    const cached = await getCachedVersion('META_ALPHA_VERSION')
-    if (cached) {
-      META_ALPHA_VERSION = cached
-      return
-    }
-  }
-  const options = {}
-  const httpProxy =
-    process.env.HTTP_PROXY ||
-    process.env.http_proxy ||
-    process.env.HTTPS_PROXY ||
-    process.env.https_proxy
-  if (httpProxy) options.agent = new HttpsProxyAgent(httpProxy)
-
-  try {
-    const response = await fetch(META_ALPHA_VERSION_URL, {
-      ...options,
-      method: 'GET',
-    })
-    if (!response.ok)
-      throw new Error(
-        `Failed to fetch ${META_ALPHA_VERSION_URL}: ${response.status}`,
-      )
-    META_ALPHA_VERSION = (await response.text()).trim()
-    log_info(`Latest alpha version: ${META_ALPHA_VERSION}`)
-    await setCachedVersion('META_ALPHA_VERSION', META_ALPHA_VERSION)
-  } catch (err) {
-    log_error('Error fetching latest alpha version:', err.message)
-    process.exit(1)
-  }
-}
-
 async function getLatestReleaseVersion() {
   if (!FORCE) {
     const cached = await getCachedVersion('META_VERSION')
@@ -267,23 +214,6 @@ async function getLatestReleaseVersion() {
 if (!META_MAP[`${platform}-${arch}`]) {
   throw new Error(`mihomo unsupported platform "${platform}-${arch}"`)
 }
-if (!META_ALPHA_MAP[`${platform}-${arch}`]) {
-  throw new Error(`mihomo alpha unsupported platform "${platform}-${arch}"`)
-}
-
-function mihomoAlpha() {
-  const name = META_ALPHA_MAP[`${platform}-${arch}`]
-  const isWin = platform === 'win32'
-  const urlExt = isWin ? 'zip' : 'gz'
-  return {
-    name: 'verge-mihomo-alpha',
-    targetFile: `verge-mihomo-alpha-${SIDECAR_HOST}${isWin ? '.exe' : ''}`,
-    exeFile: `${name}${isWin ? '.exe' : ''}`,
-    zipFile: `${name}-${META_ALPHA_VERSION}.${urlExt}`,
-    downloadURL: `${META_ALPHA_URL_PREFIX}/${name}-${META_ALPHA_VERSION}.${urlExt}`,
-  }
-}
-
 function mihomo() {
   const name = META_MAP[`${platform}-${arch}`]
   const isWin = platform === 'win32'
@@ -593,32 +523,50 @@ async function resolveServiceBundle() {
     .split(/\r?\n/)
     .find((line) => line.trimStart().startsWith('clash_verge_service_ipc ='))
   const sourcePath = serviceDependency?.match(/\bpath\s*=\s*"([^"]+)"/)?.[1]
-  if (sourcePath) {
-    const manifest = path.resolve(cwd, 'src-tauri', sourcePath, 'Cargo.toml')
+  const git = serviceDependency?.match(/\bgit\s*=\s*"([^"]+)"/)?.[1]
+  const rev = serviceDependency?.match(/\brev\s*=\s*"([^"]+)"/)?.[1]
+  if (sourcePath || (git && rev)) {
+    const source = sourcePath
+      ? ['--path', path.resolve(cwd, 'src-tauri', sourcePath)]
+      : ['--git', git, '--rev', rev]
     const targetDirectory = path.join(cwd, 'target', 'bundled-service')
+    const installRoot = path.join(targetDirectory, SIDECAR_HOST, 'install')
+    const installBin = path.join(installRoot, 'bin')
+    // cargo install --root warns unless its bin directory is on PATH; the
+    // binaries are copied out below, so satisfy the check in the child. Windows
+    // exposes the variable as `Path`, so reuse whichever key this environment has.
+    const pathKey =
+      Object.keys(process.env).find((key) => key.toUpperCase() === 'PATH') ??
+      'PATH'
     execFileSync(
       'cargo',
       [
-        'build',
-        '--manifest-path',
-        manifest,
+        'install',
+        ...source,
+        '--locked',
+        '--root',
+        installRoot,
         '--target-dir',
         targetDirectory,
         '--target',
         SIDECAR_HOST,
-        '--release',
         '--features',
         'standalone,client',
-        '--bins',
+        ...SERVICE_BINARIES.flatMap((name) => ['--bin', name]),
       ],
-      { stdio: 'inherit' },
+      {
+        stdio: 'inherit',
+        env: {
+          ...process.env,
+          [pathKey]: [installBin, process.env[pathKey]]
+            .filter(Boolean)
+            .join(path.delimiter),
+        },
+      },
     )
     await fsp.mkdir(SERVICE_DIR, { recursive: true })
     for (const { sourceFile, targetPath } of files) {
-      await fsp.copyFile(
-        path.join(targetDirectory, SIDECAR_HOST, 'release', sourceFile),
-        targetPath,
-      )
+      await fsp.copyFile(path.join(installRoot, 'bin', sourceFile), targetPath)
       if (platform !== 'win32') await fsp.chmod(targetPath, 0o755)
       await updateHashCache(targetPath)
     }
@@ -680,6 +628,7 @@ async function resolveServiceBundle() {
   }
 }
 
+
 /// The NSIS installer publishes the bundled cores into the service's approved directory and must
 /// attest exactly the bytes it unpacked. The digests are computed here, where the sidecars land,
 /// and reach installer.nsi through the installerHooks include (see tauri.windows.conf.json).
@@ -694,9 +643,14 @@ async function resolveCoreHashes() {
   const lines = []
   for (const [define, name] of [
     ['MIHOMO_SHA256', 'verge-mihomo'],
-    ['MIHOMO_ALPHA_SHA256', 'verge-mihomo-alpha'],
   ]) {
     const sidecar = path.join(SIDECAR_DIR, `${name}-${SIDECAR_HOST}.exe`)
+    // An unbundled sidecar leaves its define unset, which the NSIS template
+    // already treats as "do not install this core".
+    if (!fs.existsSync(sidecar)) {
+      log_info(`"${name}" is not bundled, skipping ${define}`)
+      continue
+    }
     const digest = createHash('sha256')
       .update(await fsp.readFile(sidecar))
       .digest('hex')
@@ -745,17 +699,10 @@ const resolveUnSetDnsScript = () =>
 
 const tasks = [
   {
-    name: 'verge-mihomo-alpha',
-    func: () =>
-      getLatestAlphaVersion().then(() => resolveSidecar(mihomoAlpha())),
-    retry: 5,
-  },
-  {
     name: 'verge-mihomo',
     func: () => getLatestReleaseVersion().then(() => resolveSidecar(mihomo())),
     retry: 5,
   },
-  // After both sidecar tasks: it hashes what they downloaded.
   { name: 'core_hashes', func: resolveCoreHashes, retry: 1, winOnly: true },
   { name: 'plugin', func: resolvePlugin, retry: 5, winOnly: true },
   { name: 'service', func: resolveServiceBundle, retry: 5 },
@@ -773,7 +720,7 @@ const tasks = [
     name: 'service_chmod',
     func: resolveServicePermission,
     retry: 5,
-    unixOnly: platform === 'linux' || platform === 'darwin',
+    unixOnly: true,
   },
   {
     name: 'set_dns_script',

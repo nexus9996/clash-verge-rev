@@ -34,6 +34,10 @@ bun run dev:tauri                    # 同上，额外启用 tauri-dev 特性（
 bun run web:dev                      # 仅前端，vite，端口 3000（Tauri devUrl）
 ```
 
+> `verge-mihomo-alpha` 不再参与打包：安装包只含 `verge-mihomo`，用户在应用内选择 Alpha 时按需下载，
+> 下载结果落在 `<data_dir>/<APP_ID>-cores/`。因此 `prebuild` 不再解析 `Prerelease-Alpha` 版本，
+> NSIS 只发布 `verge-mihomo` 一份内核摘要。
+
 产物：
 
 | 命令 | 产物 |

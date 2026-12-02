@@ -345,6 +345,11 @@
         "release": "Release Version",
         "alpha": "Alpha Version"
       },
+      "download": {
+        "title": "Download Core",
+        "message": "{{name}} is not bundled with the app and must be downloaded before it can be used.",
+        "confirm": "Download"
+      },
       "actions": {
         "manageVersions": "Manage Versions"
       },
@@ -743,7 +748,8 @@
         "changeSuccess": "Core changed successfully",
         "changeFailed": "Failed to change core",
         "coreNotInstalled": "Target core is not installed",
-        "geoDataUpdated": "GeoData Updated"
+        "geoDataUpdated": "GeoData Updated",
+        "coreFallback": "Mihomo Alpha is no longer bundled with the app, so the core was switched back to Mihomo. Select it again in the Clash Core settings to download it."
       },
       "clashService": {
         "appDataNotOwned": "The service refused to start the core because, on disk, the app data folder is not owned by your account (common when the home folder is on an external drive). Repairing the service will not fix this. Run this command in a terminal, then restart the app:",

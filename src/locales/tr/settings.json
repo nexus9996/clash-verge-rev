@@ -345,6 +345,11 @@
         "release": "Kararlı Sürüm",
         "alpha": "Alfa Sürümü"
       },
+      "download": {
+        "title": "Download Core",
+        "message": "{{name}} is not bundled with the app and must be downloaded before it can be used.",
+        "confirm": "Download"
+      },
       "actions": {
         "manageVersions": "Sürümleri Yönet"
       },
@@ -743,7 +748,8 @@
         "changeSuccess": "Çekirdek başarıyla değiştirildi",
         "changeFailed": "Çekirdek değiştirilemedi",
         "coreNotInstalled": "Hedef çekirdek kurulu değil",
-        "geoDataUpdated": "GeoData Güncellendi"
+        "geoDataUpdated": "GeoData Güncellendi",
+        "coreFallback": "Mihomo Alpha is no longer bundled with the app, so the core was switched back to Mihomo. Select it again in the Clash Core settings to download it."
       },
       "clashService": {
         "appDataNotOwned": "Hizmet çekirdeği başlatmayı reddetti; çünkü diskte uygulama veri klasörünün sahibi hesabınız değil (ana klasör harici bir sürücüdeyse sık görülür). Hizmeti onarmak bunu düzeltmez. Bu komutu bir terminalde çalıştırın, ardından uygulamayı yeniden başlatın:",

@@ -345,6 +345,11 @@
         "release": "正式版",
         "alpha": "预览版"
       },
+      "download": {
+        "title": "下载内核",
+        "message": "{{name}} 不再随应用打包，需先下载后才能使用。",
+        "confirm": "下载"
+      },
       "actions": {
         "manageVersions": "版本管理"
       },
@@ -743,7 +748,8 @@
         "changeSuccess": "内核切换成功",
         "changeFailed": "无法切换内核",
         "coreNotInstalled": "目标内核未安装",
-        "geoDataUpdated": "已更新 GeoData"
+        "geoDataUpdated": "已更新 GeoData",
+        "coreFallback": "Mihomo Alpha 不再随应用打包，内核已切回 Mihomo。如需继续使用，请在「Clash 内核」设置中重新选择并下载。"
       },
       "clashService": {
         "appDataNotOwned": "服务拒绝启动内核：磁盘上应用数据目录的所有者不是当前账户（常见于用户目录位于外置磁盘）。修复服务无法解决此问题，请在终端运行以下命令，然后重启软件：",

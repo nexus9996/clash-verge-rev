@@ -345,6 +345,11 @@
         "release": "Рәсми версия",
         "alpha": "Альфа-версия"
       },
+      "download": {
+        "title": "Download Core",
+        "message": "{{name}} is not bundled with the app and must be downloaded before it can be used.",
+        "confirm": "Download"
+      },
       "actions": {
         "manageVersions": "Версияләрне идарә итү"
       },
@@ -743,7 +748,8 @@
         "changeSuccess": "Ядро уңышлы алыштырылды",
         "changeFailed": "Ядро алыштыру уңышсыз булды",
         "coreNotInstalled": "Максат ядросы урнаштырылмаган",
-        "geoDataUpdated": "GeoData яңартылды"
+        "geoDataUpdated": "GeoData яңартылды",
+        "coreFallback": "Mihomo Alpha is no longer bundled with the app, so the core was switched back to Mihomo. Select it again in the Clash Core settings to download it."
       },
       "clashService": {
         "appDataNotOwned": "Хезмәт төшне эшләтеп җибәрүдән баш тартты, чөнки дисктагы кушымта мәгълүматлары папкасының хуҗасы сезнең хисап язмасы түгел (өй папкасы тышкы дискта булганда еш очрый). Хезмәтне төзәтү моны хәл итмәячәк. Бу боерыкны терминалда башкарыгыз, аннары кушымтаны яңадан җибәрегез:",

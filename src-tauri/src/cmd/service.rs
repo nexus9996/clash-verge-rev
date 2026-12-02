@@ -101,7 +101,7 @@ pub async fn reinstall_service() -> CmdResult<ServiceInstallOutcome> {
     execute_service_operation_sync(ServiceStatus::ReinstallRequired, "SERVICE_REINSTALL_FAILED").await
 }
 
-/// Version reported by the core bundled beside the app (`verge-mihomo`/`verge-mihomo-alpha`).
+/// Version reported by the core bundled beside the app (`verge-mihomo`).
 ///
 /// Service mode runs the Service's approved copy, so the frontend compares this bundled version
 /// with the live core version to detect an app update that the Service has not accepted yet.

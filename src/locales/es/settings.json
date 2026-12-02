@@ -345,6 +345,11 @@
         "release": "Versión estable",
         "alpha": "Versión alfa"
       },
+      "download": {
+        "title": "Download Core",
+        "message": "{{name}} is not bundled with the app and must be downloaded before it can be used.",
+        "confirm": "Download"
+      },
       "actions": {
         "manageVersions": "Gestionar versiones"
       },
@@ -743,7 +748,8 @@
         "changeSuccess": "Núcleo cambiado con éxito",
         "changeFailed": "No se pudo cambiar el núcleo",
         "coreNotInstalled": "El núcleo de destino no está instalado",
-        "geoDataUpdated": "GeoData actualizado"
+        "geoDataUpdated": "GeoData actualizado",
+        "coreFallback": "Mihomo Alpha is no longer bundled with the app, so the core was switched back to Mihomo. Select it again in the Clash Core settings to download it."
       },
       "clashService": {
         "appDataNotOwned": "El servicio se negó a iniciar el núcleo porque, en el disco, la carpeta de datos de la aplicación no pertenece a su cuenta (es habitual cuando la carpeta de inicio está en una unidad externa). Reparar el servicio no lo soluciona. Ejecute este comando en una terminal y luego reinicie la aplicación:",

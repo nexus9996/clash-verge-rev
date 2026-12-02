@@ -12,6 +12,8 @@ app_home_dir = dirs::data_dir() / APP_ID
 
 对应 `src-tauri/src/utils/dirs.rs`。平台落点：Windows `%APPDATA%\<APP_ID>`，macOS `~/Library/Application Support/<APP_ID>`，Linux `$XDG_DATA_HOME/<APP_ID>`（通常是 `~/.local/share`）。
 
+按需下载的内核放在同级目录 `<data_dir>/<APP_ID>-cores/`，而不是应用数据目录内：应用数据目录同时是内核的 `-d` 目录，可执行文件不能放在内核会写入的位置。随包内核仍位于应用可执行文件旁边。
+
 **调试版与正式版互不干扰**：目录后缀 `.dev`，备份目录同步改为 `clash-verge-rev-backup-dev`。`bun run dev` 因此不会污染日常使用的配置。
 
 ## 2. 文件清单
@@ -58,7 +60,7 @@ app_home_dir = dirs::data_dir() / APP_ID
 
 | 字段 | 默认值 | 说明 |
 | --- | --- | --- |
-| `clash_core` | `verge-mihomo` | 可选 `verge-mihomo-alpha` |
+| `clash_core` | `verge-mihomo` | 可选 `verge-mihomo-alpha`（按需下载）、`clash-rs` |
 | `theme_mode` | `system` | 跟随系统 |
 | `language` | 系统语言 | 见 [07](07-shell-settings-i18n.md) |
 | `start_page` | `/` | 启动页，旧值 `/home` 会重写为 `/` |

@@ -345,6 +345,11 @@
         "release": "正式版",
         "alpha": "アルファ版"
       },
+      "download": {
+        "title": "Download Core",
+        "message": "{{name}} is not bundled with the app and must be downloaded before it can be used.",
+        "confirm": "Download"
+      },
       "actions": {
         "manageVersions": "バージョン管理"
       },
@@ -743,7 +748,8 @@
         "changeSuccess": "コアの切り替えに成功しました。",
         "changeFailed": "コアの切り替えに失敗しました。",
         "coreNotInstalled": "対象のコアがインストールされていません",
-        "geoDataUpdated": "GeoDataが更新されました。"
+        "geoDataUpdated": "GeoDataが更新されました。",
+        "coreFallback": "Mihomo Alpha is no longer bundled with the app, so the core was switched back to Mihomo. Select it again in the Clash Core settings to download it."
       },
       "clashService": {
         "appDataNotOwned": "サービスがコアの起動を拒否しました。ディスク上のアプリデータフォルダーの所有者が現在のアカウントではありません（ホームフォルダーが外付けドライブにある場合によく起こります）。サービスを修復しても解決しません。ターミナルで次のコマンドを実行してから、アプリを再起動してください：",

@@ -345,6 +345,11 @@
         "release": "نسخه نهایی",
         "alpha": "نسخه آلفا"
       },
+      "download": {
+        "title": "Download Core",
+        "message": "{{name}} is not bundled with the app and must be downloaded before it can be used.",
+        "confirm": "Download"
+      },
       "actions": {
         "manageVersions": "مدیریت نسخه‌ها"
       },
@@ -743,7 +748,8 @@
         "changeSuccess": "هسته با موفقیت تغییر کرد",
         "changeFailed": "تغییر هسته ناموفق بود",
         "coreNotInstalled": "هسته هدف نصب نشده است",
-        "geoDataUpdated": "GeoData به‌روزرسانی شد"
+        "geoDataUpdated": "GeoData به‌روزرسانی شد",
+        "coreFallback": "Mihomo Alpha is no longer bundled with the app, so the core was switched back to Mihomo. Select it again in the Clash Core settings to download it."
       },
       "clashService": {
         "appDataNotOwned": "سرویس از اجرای هسته خودداری کرد، زیرا مالک پوشه داده‌های برنامه روی دیسک، حساب شما نیست (معمولاً وقتی پوشه خانگی روی درایو خارجی باشد). تعمیر سرویس این مشکل را حل نمی‌کند. این دستور را در ترمینال اجرا کنید و سپس برنامه را دوباره اجرا کنید:",

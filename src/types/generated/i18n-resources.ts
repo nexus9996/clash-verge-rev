@@ -934,6 +934,7 @@ export interface TranslationResources {
             alreadyLatestVersion: string
             changeFailed: string
             changeSuccess: string
+            coreFallback: string
             coreNotInstalled: string
             geoDataUpdated: string
             restartSuccess: string
@@ -1040,6 +1041,11 @@ export interface TranslationResources {
         clashCore: {
           actions: {
             manageVersions: string
+          }
+          download: {
+            confirm: string
+            message: string
+            title: string
           }
           variants: {
             alpha: string

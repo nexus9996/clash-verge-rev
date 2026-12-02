@@ -22,7 +22,6 @@ use std::num::NonZeroUsize;
 use std::path::Path;
 use std::sync::Arc;
 use tauri_plugin_mihomo::MihomoExt as _;
-use tauri_plugin_shell::ShellExt as _;
 use tauri_plugin_shell::process::CommandChild;
 use tokio::task::{JoinError, JoinHandle};
 
@@ -239,7 +238,6 @@ impl CoreManager {
         };
         #[cfg(not(target_os = "windows"))]
         let config_file = Config::generate_file().await?;
-        let app_handle = handle::Handle::app_handle();
         let clash_core = Config::verge().await.latest_arc().get_valid_clash_core();
         let config_dir = dirs::app_home_dir()?;
         #[cfg(unix)]
@@ -248,9 +246,7 @@ impl CoreManager {
         // The guard restores the mask on early returns from command construction or spawn too.
         #[cfg(unix)]
         let _umask_guard = UmaskGuard::restrict(0o077);
-        let command = app_handle
-            .shell()
-            .sidecar(clash_core.as_str())
+        let command = super::core_command(clash_core.as_str())
             .map_err(|error| anyhow::anyhow!("failed to build sidecar command for core {clash_core:?}: {error:#}"))?;
         let command = command.args([
             "-d",

@@ -39,6 +39,15 @@ export const commands = {
   /**  Replaces the managed core binary atomically instead of letting mihomo overwrite itself. */
   upgradeClashCore: (force: boolean) =>
     __TAURI_INVOKE<CoreUpgradeReport>('upgrade_clash_core', { force }),
+  isClashCoreInstalled: (clashCore: string) =>
+    __TAURI_INVOKE<boolean>('is_clash_core_installed', { clashCore }),
+  /**  Installs a core that is not bundled with the app; resolves to false when cancelled. */
+  downloadClashCore: (clashCore: string, onEvent: Channel<DownloadEvent>) =>
+    __TAURI_INVOKE<boolean>('download_clash_core', { clashCore, onEvent }),
+  cancelClashCoreDownload: () =>
+    __TAURI_INVOKE<void>('cancel_clash_core_download'),
+  takeCoreFallbackNotice: () =>
+    __TAURI_INVOKE<boolean>('take_core_fallback_notice'),
   /**  Lists the core versions installable for the managed core's release channel. */
   getCoreVersions: () =>
     __TAURI_INVOKE<CoreVersionCatalog>('get_core_versions'),
@@ -46,7 +55,7 @@ export const commands = {
   installCoreVersion: (version: string) =>
     __TAURI_INVOKE<CoreUpgradeReport>('install_core_version', { version }),
   /**
-   *  Version reported by the core bundled beside the app (`verge-mihomo`/`verge-mihomo-alpha`).
+   *  Version reported by the core bundled beside the app (`verge-mihomo`).
    *
    *  Service mode runs the Service's approved copy, so the frontend compares this bundled version
    *  with the live core version to detect an app update that the Service has not accepted yet.

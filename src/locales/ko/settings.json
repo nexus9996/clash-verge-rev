@@ -345,6 +345,11 @@
         "release": "안정 버전",
         "alpha": "알파 버전"
       },
+      "download": {
+        "title": "Download Core",
+        "message": "{{name}} is not bundled with the app and must be downloaded before it can be used.",
+        "confirm": "Download"
+      },
       "actions": {
         "manageVersions": "버전 관리"
       },
@@ -743,7 +748,8 @@
         "changeSuccess": "코어 변경 성공",
         "changeFailed": "코어 변경 실패",
         "coreNotInstalled": "대상 코어가 설치되어 있지 않습니다",
-        "geoDataUpdated": "GeoData가 업데이트되었습니다"
+        "geoDataUpdated": "GeoData가 업데이트되었습니다",
+        "coreFallback": "Mihomo Alpha is no longer bundled with the app, so the core was switched back to Mihomo. Select it again in the Clash Core settings to download it."
       },
       "clashService": {
         "appDataNotOwned": "서비스가 코어 시작을 거부했습니다. 디스크상의 앱 데이터 폴더 소유자가 현재 계정이 아닙니다(홈 폴더가 외장 드라이브에 있을 때 흔히 발생). 서비스를 복구해도 해결되지 않습니다. 터미널에서 다음 명령을 실행한 후 앱을 다시 시작하세요:",

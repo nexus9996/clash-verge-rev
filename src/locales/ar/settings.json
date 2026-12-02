@@ -345,6 +345,11 @@
         "release": "الإصدار المستقر",
         "alpha": "الإصدار التجريبي"
       },
+      "download": {
+        "title": "Download Core",
+        "message": "{{name}} is not bundled with the app and must be downloaded before it can be used.",
+        "confirm": "Download"
+      },
       "actions": {
         "manageVersions": "إدارة الإصدارات"
       },
@@ -743,7 +748,8 @@
         "changeSuccess": "تم تغيير النواة بنجاح",
         "changeFailed": "فشل تغيير النواة",
         "coreNotInstalled": "النواة الهدف غير مثبتة",
-        "geoDataUpdated": "تم تحديث البيانات الجغرافية"
+        "geoDataUpdated": "تم تحديث البيانات الجغرافية",
+        "coreFallback": "Mihomo Alpha is no longer bundled with the app, so the core was switched back to Mihomo. Select it again in the Clash Core settings to download it."
       },
       "clashService": {
         "appDataNotOwned": "رفضت الخدمة تشغيل النواة لأن مالك مجلد بيانات التطبيق على القرص ليس حسابك (يحدث غالبًا عندما يكون مجلد المنزل على محرك أقراص خارجي). لن يؤدي إصلاح الخدمة إلى حل المشكلة. شغّل هذا الأمر في الطرفية، ثم أعد تشغيل التطبيق:",

@@ -8,6 +8,7 @@ use anyhow::Result;
 use clash_verge_logging::{Type, logging};
 use log::LevelFilter;
 use serde::{Deserialize, Serialize};
+use std::sync::atomic::{AtomicBool, Ordering};
 use tristr::alias::String;
 
 /// ### `verge.yaml` schema
@@ -259,8 +260,23 @@ pub struct IVergeTheme {
     pub css_injection: Option<String>,
 }
 
+/// Set when startup replaced a selected core that is no longer installed.
+static PENDING_CORE_FALLBACK_NOTICE: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn take_core_fallback_notice() -> bool {
+    PENDING_CORE_FALLBACK_NOTICE.swap(false, Ordering::Relaxed)
+}
+
 impl IVerge {
     pub const VALID_CLASH_CORES: &'static [&'static str] = &["verge-mihomo", "verge-mihomo-alpha"];
+    /// Cores that ship as Tauri sidecars next to the app executable; the rest are downloaded.
+    pub const SIDECAR_CLASH_CORES: &'static [&'static str] = &["verge-mihomo"];
+    /// The only core every installer ships.
+    pub const BUNDLED_CLASH_CORE: &'static str = "verge-mihomo";
+
+    pub fn supports_core(name: &str) -> bool {
+        Self::VALID_CLASH_CORES.contains(&name)
+    }
 
     pub async fn validate_and_fix_config() -> Result<()> {
         let config_path = dirs::verge_path()?;
@@ -272,8 +288,7 @@ impl IVerge {
         let mut needs_fix = false;
 
         if let Some(ref core) = config.clash_core {
-            let core_str = core.trim();
-            if core_str.is_empty() || !Self::VALID_CLASH_CORES.contains(&core_str) {
+            if !Self::supports_core(core.as_str()) {
                 logging!(
                     warn,
                     Type::Config,
@@ -282,6 +297,18 @@ impl IVerge {
                 );
                 config.clash_core = Some("verge-mihomo".into());
                 needs_fix = true;
+            } else if core.as_str() != Self::BUNDLED_CLASH_CORE
+                && !dirs::clash_core_path(core.as_str()).is_ok_and(|path| path.is_file())
+            {
+                logging!(
+                    warn,
+                    Type::Config,
+                    "clash core {core} is not installed, falling back to {}",
+                    Self::BUNDLED_CLASH_CORE
+                );
+                config.clash_core = Some(Self::BUNDLED_CLASH_CORE.into());
+                needs_fix = true;
+                PENDING_CORE_FALLBACK_NOTICE.store(true, Ordering::Relaxed);
             }
         } else {
             logging!(

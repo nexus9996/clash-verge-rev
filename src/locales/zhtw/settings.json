@@ -345,6 +345,11 @@
         "release": "正式版",
         "alpha": "預覽版"
       },
+      "download": {
+        "title": "Download Core",
+        "message": "{{name}} is not bundled with the app and must be downloaded before it can be used.",
+        "confirm": "Download"
+      },
       "actions": {
         "manageVersions": "版本管理"
       },
@@ -743,7 +748,8 @@
         "changeSuccess": "內核切換成功",
         "changeFailed": "無法切換內核",
         "coreNotInstalled": "目標內核未安裝",
-        "geoDataUpdated": "已更新 GeoData"
+        "geoDataUpdated": "已更新 GeoData",
+        "coreFallback": "Mihomo Alpha is no longer bundled with the app, so the core was switched back to Mihomo. Select it again in the Clash Core settings to download it."
       },
       "clashService": {
         "appDataNotOwned": "服務拒絕啟動核心：磁碟上應用程式資料目錄的擁有者不是目前帳戶（常見於使用者目錄位於外接磁碟）。修復服務無法解決此問題，請在終端機執行以下命令，然後重新啟動軟體：",

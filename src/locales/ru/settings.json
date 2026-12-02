@@ -345,6 +345,11 @@
         "release": "Официальная версия",
         "alpha": "Альфа-версия"
       },
+      "download": {
+        "title": "Download Core",
+        "message": "{{name}} is not bundled with the app and must be downloaded before it can be used.",
+        "confirm": "Download"
+      },
       "actions": {
         "manageVersions": "Управление версиями"
       },
@@ -743,7 +748,8 @@
         "changeSuccess": "Ядро успешно изменено",
         "changeFailed": "Не удалось сменить ядро",
         "coreNotInstalled": "Целевое ядро не установлено",
-        "geoDataUpdated": "Файлы GeoData обновлены"
+        "geoDataUpdated": "Файлы GeoData обновлены",
+        "coreFallback": "Mihomo Alpha is no longer bundled with the app, so the core was switched back to Mihomo. Select it again in the Clash Core settings to download it."
       },
       "clashService": {
         "appDataNotOwned": "Служба отказалась запускать ядро: на диске папка данных приложения принадлежит не вашей учётной записи (часто бывает, если домашняя папка находится на внешнем диске). Восстановление службы это не исправит. Выполните в терминале следующую команду и перезапустите приложение:",

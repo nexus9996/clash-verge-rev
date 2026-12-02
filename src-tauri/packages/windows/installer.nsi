@@ -708,9 +708,6 @@ FunctionEnd
   !ifdef MIHOMO_SHA256
     StrCpy $R0 '$R0 --install-core "$INSTDIR\verge-mihomo.exe" --sha256 "${MIHOMO_SHA256}"'
   !endif
-  !ifdef MIHOMO_ALPHA_SHA256
-    StrCpy $R0 '$R0 --install-core "$INSTDIR\verge-mihomo-alpha.exe" --sha256 "${MIHOMO_ALPHA_SHA256}"'
-  !endif
   DetailPrint "Reinstalling ${PRODUCTNAME} Service..."
   nsExec::ExecToLog $R0
   Pop $0
@@ -1017,6 +1014,9 @@ Section Install
   ; Remove legacy executables
   IfFileExists "$INSTDIR\Clash Verge.exe" 0 +2
     Delete "$INSTDIR\Clash Verge.exe"
+  ; The alpha core is no longer bundled; the app downloads it into its data directory.
+  Delete "$INSTDIR\verge-mihomo-alpha.exe"
+  Delete "$INSTDIR\verge-mihomo-alpha.old"
 
   !insertmacro SetContext
 
@@ -1047,13 +1047,6 @@ Section Install
     Pop $0
     ${IfThen} $0 != 0 ${|} DetailPrint "Staging verge-mihomo returned $0" ${|}
   !endif
-  !ifdef MIHOMO_ALPHA_SHA256
-    DetailPrint "Staging verge-mihomo-alpha for ${PRODUCTNAME} Service..."
-    nsExec::ExecToLog '"$INSTDIR\resources\clash-verge-service-install.exe" --install-core "$INSTDIR\verge-mihomo-alpha.exe" --sha256 "${MIHOMO_ALPHA_SHA256}"'
-    Pop $0
-    ${IfThen} $0 != 0 ${|} DetailPrint "Staging verge-mihomo-alpha returned $0" ${|}
-  !endif
-
   ${If} $ServiceExisted = 1
     !insertmacro ReinstallVergeService
   ${Else}
@@ -1237,6 +1230,8 @@ Section Uninstall
 
   ; A failed core upgrade leaves the displaced binary behind; it is never user data.
   Delete "$INSTDIR\verge-mihomo.old"
+  ; Left behind by versions that bundled the alpha core.
+  Delete "$INSTDIR\verge-mihomo-alpha.exe"
   Delete "$INSTDIR\verge-mihomo-alpha.old"
 
   ; Delete app associations
@@ -1402,6 +1397,7 @@ Section Uninstall
 
     SetShellVarContext current
     RmDir /r "$APPDATA\${BUNDLEID}"
+    RmDir /r "$APPDATA\${BUNDLEID}-cores"
     RmDir /r "$LOCALAPPDATA\${BUNDLEID}"
   ${EndIf}
 

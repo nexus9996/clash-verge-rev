@@ -35,7 +35,6 @@ use parking_lot::Mutex;
 use serde_yaml_ng::Mapping;
 use std::{
     collections::HashMap,
-    env::current_exe,
     future::Future,
     path::{Path, PathBuf},
     process::Command as StdCommand,
@@ -486,17 +485,6 @@ pub(crate) fn trusted_service_evidence() -> Result<bool> {
 /// Stateless legacy façade over [`RUN_STATE`] retained for existing call sites.
 pub struct ServiceManager;
 
-fn service_core_path(clash_core: &str, bin_ext: &str) -> Result<PathBuf> {
-    let sibling = current_exe()
-        .map_err(|error| {
-            anyhow::anyhow!(
-                "failed to locate the current executable while resolving Service core {clash_core:?}: {error}"
-            )
-        })?
-        .with_file_name(format!("{clash_core}{bin_ext}"));
-
-    Ok(sibling)
-}
 #[cfg(target_os = "macos")]
 fn escape_osascript_double_quoted_string(value: &str) -> String {
     value.replace('\\', "\\\\").replace('"', "\\\"")
@@ -638,17 +626,18 @@ fn uninstall_service() -> Result<()> {
 }
 
 fn install_service() -> Result<()> {
-    let executable = current_exe()?;
-    let cores = crate::config::IVerge::VALID_CLASH_CORES
-        .iter()
-        .map(|core| {
-            let name = format!("{core}{}", std::env::consts::EXE_SUFFIX);
-            clash_verge_service_ipc::management::CoreSource {
-                path: executable.with_file_name(&name),
-                name,
-            }
-        })
-        .collect::<Vec<_>>();
+    let mut cores = Vec::new();
+    for core in crate::config::IVerge::VALID_CLASH_CORES {
+        let path = dirs::clash_core_path(core)?;
+        // A core that was never downloaded has nothing to approve.
+        if core != &crate::config::IVerge::BUNDLED_CLASH_CORE && !path.is_file() {
+            continue;
+        }
+        cores.push(clash_verge_service_ipc::management::CoreSource {
+            name: format!("{core}{}", std::env::consts::EXE_SUFFIX),
+            path,
+        });
+    }
     invoke_service_install(&cores, false)
 }
 
@@ -709,6 +698,29 @@ pub fn stage_approved_core(core_path: &Path) -> Result<()> {
     })
 }
 
+/// Stages a downloaded core unless the Service already approved these exact bytes.
+pub async fn ensure_approved_core(core_path: &Path) -> Result<()> {
+    let name = core_path
+        .file_name()
+        .context("core has no filename")?
+        .to_string_lossy()
+        .into_owned();
+    let source = core_path.to_path_buf();
+    let sha256 =
+        tokio::task::spawn_blocking(move || clash_verge_service_ipc::management::sha256_file(&source)).await??;
+    let required = [clash_verge_service_ipc::CoreRequirement {
+        name,
+        sha256: Some(sha256),
+    }];
+    if clash_verge_service_ipc::inspect_installation(&required)
+        .await
+        .is_ok_and(|status| status.satisfies(&required))
+    {
+        return Ok(());
+    }
+    stage_approved_core(core_path)
+}
+
 /// Dispatches a privileged platform operation on a blocking thread.
 pub(crate) fn run_privileged_service_action(action: PendingAction) -> Result<()> {
     let (operation, label): (fn() -> Result<()>, &'static str) = match action {
@@ -723,10 +735,12 @@ pub(crate) fn run_privileged_service_action(action: PendingAction) -> Result<()>
 async fn service_core_bin_path() -> Result<PathBuf> {
     let verge_config = Config::verge().await;
     let clash_core = verge_config.latest_arc().get_valid_clash_core();
-    drop(verge_config);
+    anyhow::ensure!(
+        crate::config::IVerge::supports_core(&clash_core),
+        "unsupported Service core: {clash_core}"
+    );
 
-    let bin_ext = if cfg!(windows) { ".exe" } else { "" };
-    service_core_path(&clash_core, bin_ext)
+    dirs::clash_core_path(&clash_core)
 }
 
 /// Version of the core bundled next to the app executable.
@@ -736,7 +750,7 @@ async fn service_core_bin_path() -> Result<PathBuf> {
 /// version to surface that drift instead of leaving the old kernel silently in place.
 pub(crate) async fn bundled_core_version() -> Result<std::string::String> {
     let core = Config::verge().await.latest_arc().get_valid_clash_core();
-    let path = current_exe()?.with_file_name(format!("{core}{}", std::env::consts::EXE_SUFFIX));
+    let path = dirs::clash_core_path(&core)?;
 
     AsyncHandler::spawn_blocking(move || crate::feat::read_core_version(&path))
         .await
