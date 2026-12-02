@@ -1,22 +1,46 @@
 import { getName, getVersion } from '@tauri-apps/api/app'
-import { asyncRetry } from 'foxts/async-retry'
-import { extractErrorMessage } from 'foxts/extract-error-message'
-import { once } from 'foxts/once'
 import i18n from 'i18next'
 
 import { debugLog } from '@/utils/debug'
 
 import { httpGetText } from './cmds'
 
-const getUserAgentPromise = once(async () => {
-  try {
-    const [name, version] = await Promise.all([getName(), getVersion()])
-    return `${name}/${version}`
-  } catch (error) {
-    console.debug('Failed to build User-Agent, fallback to default', error)
-    return 'clash-verge-rev'
+let userAgentPromise: Promise<string> | null = null
+const getUserAgentPromise = () =>
+  (userAgentPromise ??= Promise.all([getName(), getVersion()])
+    .then(([name, version]) => `${name}/${version}`)
+    .catch((error) => {
+      console.debug('Failed to build User-Agent, fallback to default', error)
+      return 'clash-verge-rev'
+    }))
+
+const extractErrorMessage = (error: unknown): string | null =>
+  error instanceof Error ? `${error.name}: ${error.message}`.trim() : null
+
+const retryWithBackoff = async <T>(
+  fn: (bail: (error: unknown) => never) => Promise<T>,
+  retries: number,
+): Promise<T> => {
+  let bailed = false
+  const bail = (error: unknown): never => {
+    bailed = true
+    throw error
   }
-})
+
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fn(bail)
+    } catch (error) {
+      if (bailed || attempt >= retries) throw error
+
+      const delay = Math.min(
+        Math.round((Math.random() + 1) * 1000 * 2 ** attempt),
+        4000,
+      )
+      await new Promise((resolve) => setTimeout(resolve, delay))
+    }
+  }
+}
 // Get current IP and geolocation information （refactored IP detection with service-specific mappings）
 interface IpInfo {
   ip: string
@@ -157,50 +181,42 @@ export const getIpInfo = async (): Promise<
     debugLog(`尝试IP检测服务: ${service.url}`)
 
     try {
-      return await asyncRetry(
-        async (bail) => {
-          console.debug('Fetching IP information:', service.url)
+      return await retryWithBackoff(async (bail) => {
+        console.debug('Fetching IP information:', service.url)
 
-          // The backend uses the live mixed port, its shared TLS/timeout policy
-          // and the same User-Agent for every probe.
-          const response = await httpGetText(
-            service.url,
-            serviceTimeout,
-            userAgent,
+        // The backend uses the live mixed port, its shared TLS/timeout policy
+        // and the same User-Agent for every probe.
+        const response = await httpGetText(
+          service.url,
+          serviceTimeout,
+          userAgent,
+        )
+
+        if (response.status < 200 || response.status >= 300) {
+          return bail(
+            new Error(
+              `IP 检测服务出错，状态码: ${response.status} from ${service.url}`,
+            ),
           )
+        }
 
-          if (response.status < 200 || response.status >= 300) {
-            return bail(
-              new Error(
-                `IP 检测服务出错，状态码: ${response.status} from ${service.url}`,
-              ),
-            )
-          }
+        let data: any
+        try {
+          data = JSON.parse(response.body)
+        } catch {
+          return bail(new Error(`无法解析 JSON 响应 from ${service.url}`))
+        }
 
-          let data: any
-          try {
-            data = JSON.parse(response.body)
-          } catch {
-            return bail(new Error(`无法解析 JSON 响应 from ${service.url}`))
-          }
-
-          if (data && data.ip) {
-            debugLog(`IP检测成功，使用服务: ${service.url}`)
-            return Object.assign(service.mapping(data), {
-              // use last fetch success timestamp
-              lastFetchTs: Date.now(),
-            })
-          } else {
-            return bail(new Error(`无效的响应格式 from ${service.url}`))
-          }
-        },
-        {
-          retries: maxRetries,
-          minTimeout: 1000,
-          maxTimeout: 4000,
-          randomize: true,
-        },
-      )
+        if (data && data.ip) {
+          debugLog(`IP检测成功，使用服务: ${service.url}`)
+          return Object.assign(service.mapping(data), {
+            // use last fetch success timestamp
+            lastFetchTs: Date.now(),
+          })
+        } else {
+          return bail(new Error(`无效的响应格式 from ${service.url}`))
+        }
+      }, maxRetries)
     } catch (error) {
       debugLog(`IP检测服务失败: ${service.url}`, error)
       lastError = error

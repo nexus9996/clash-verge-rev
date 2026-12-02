@@ -15,7 +15,7 @@ import {
   Zoom,
 } from '@mui/material'
 import { useLockFn } from 'ahooks'
-import { useLocalStorage } from 'foxact/use-local-storage'
+import { useLocalStorage } from '@/hooks/use-local-storage'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { closeAllConnections } from 'tauri-plugin-mihomo-api'
@@ -116,23 +116,19 @@ const ConnectionsPage = () => {
 
   const [connectionFilters, setConnectionFilters] = useLocalStorage<
     ConnectionFilter[]
-  >('connections-filters', [], {
-    serializer: JSON.stringify,
-    deserializer: (value) => {
-      try {
-        const parsed = JSON.parse(value)
-        if (Array.isArray(parsed)) {
-          return parsed.filter(
-            (item): item is ConnectionFilter =>
-              typeof item?.field === 'string' &&
-              typeof item?.value === 'string',
-          )
-        }
-      } catch (error) {
-        console.warn('Failed to parse connections-filters', error)
+  >('connections-filters', [], (value) => {
+    try {
+      const parsed = JSON.parse(value)
+      if (Array.isArray(parsed)) {
+        return parsed.filter(
+          (item): item is ConnectionFilter =>
+            typeof item?.field === 'string' && typeof item?.value === 'string',
+        )
       }
-      return []
-    },
+    } catch (error) {
+      console.warn('Failed to parse connections-filters', error)
+    }
+    return []
   })
 
   const selectedConnections =

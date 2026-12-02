@@ -20,10 +20,6 @@ import {
 } from '@mui/material'
 import { useLockFn } from 'ahooks'
 import {
-  cancelIdleCallback,
-  requestIdleCallback,
-} from 'foxact/request-idle-callback'
-import {
   startTransition,
   useCallback,
   useEffect,
@@ -282,10 +278,12 @@ export const GroupsEditorViewer = (props: Props) => {
         }
       }
 
-      const handle = requestIdleCallback(serialize)
-      return () => {
-        cancelIdleCallback(handle)
+      if (typeof window.requestIdleCallback === 'function') {
+        const handle = window.requestIdleCallback(serialize)
+        return () => window.cancelIdleCallback(handle)
       }
+      const handle = window.setTimeout(serialize, 1)
+      return () => window.clearTimeout(handle)
     }
   }, [prependSeq, appendSeq, deleteSeq])
 

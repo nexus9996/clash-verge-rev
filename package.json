@@ -77,8 +77,6 @@
     "cidr-block": "^2.3.0",
     "compare-versions": "^6.1.1",
     "dayjs": "1.11.23",
-    "foxact": "^0.3.12",
-    "foxts": "^5.9.1",
     "i18next": "^27.0.0",
     "js-yaml": "^5.4.2",
     "lodash-es": "^4.18.1",
@@ -95,7 +93,7 @@
     "rehype-sanitize": "^6.0.0",
     "swr": "^2.5.1",
     "tauri-plugin-mihomo-api": "github:clash-verge-rev/tauri-plugin-mihomo#main",
-    "tldts": "7.6.2",
+    "tldts": "7.6.4",
     "validator": "^13.15.35"
   },
   "devDependencies": {
@@ -129,7 +127,7 @@
     "typescript": "^6.0.3",
     "vite": "^8.3.0",
     "vite-plugin-svgr": "^5.2.0",
-    "vitest": "^5.0.1"
+    "vitest": "^5.0.3"
   },
   "lint-staged": {
     "*.{js,jsx,ts,tsx,mjs,cjs,mts,cts}": [
