@@ -356,6 +356,7 @@ pub(super) async fn init_dns_config() -> Result<()> {
                 Value::String("ntp.*.com".into()),
                 Value::String("+.market.xiaomi.com".into()),
                 Value::String("localhost.ptlogin2.qq.com".into()),
+                Value::String("localhost.weixin.qq.com".into()),
                 Value::String("*.msftncsi.com".into()),
                 Value::String("www.msftconnecttest.com".into()),
             ]),
