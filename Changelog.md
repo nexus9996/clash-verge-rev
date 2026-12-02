@@ -159,4 +159,8 @@
 - Linux：托盘改用 StatusNotifierItem（ksni）后端，安装包不再捆绑 libayatana-appindicator 与 dbusmenu 运行库，并移除对应的 deb/rpm 依赖，体积更小
 - Linux：RPM 安装包改用 zstd 压缩（level 19）
 
+**🐧 Linux**
+
+- 优化 Linux 升级安装时自动重装已安装的服务并保留启停设置，重装失败时提示
+
 </details>

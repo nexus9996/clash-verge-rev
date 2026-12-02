@@ -376,13 +376,59 @@ impl SilentUpdater {
     /// Windows install exits the process inside the plugin (#2558).
     async fn install(update: Update, bytes: Vec<u8>) -> Result<()> {
         Self::delete_cache().await;
+        #[cfg(target_os = "linux")]
+        let mut install = Self::install_with_core_paused(update, bytes).await?;
+        #[cfg(not(target_os = "linux"))]
+        let mut install = tokio::task::spawn_blocking(move || update.install(&bytes));
+        let joined = match tokio::time::timeout(INSTALL_TIMEOUT, &mut install).await {
+            Ok(joined) => Ok(joined),
+            Err(_) => {
+                // The caller resumes the old app; once the package manager succeeds, restart on the new version.
+                #[cfg(target_os = "linux")]
+                tokio::spawn(async move {
+                    if matches!(install.await, Ok(Ok(()))) {
+                        crate::feat::restart_app().await;
+                    }
+                });
+                Err(anyhow::anyhow!(
+                    "install timed out after {INSTALL_TIMEOUT:?}; it may still finish in the background"
+                ))
+            }
+        };
+        joined.and_then(|joined| {
+            joined??;
+            Ok(())
+        })
+    }
+
+    /// The package scripts reinstall an existing Service, killing the core it runs and its session, so the
+    /// core stays paused until the package manager exits, even after the caller stops waiting.
+    #[cfg(target_os = "linux")]
+    async fn install_with_core_paused(update: Update, bytes: Vec<u8>) -> Result<tokio::task::JoinHandle<Result<()>>> {
+        let manager = crate::core::CoreManager::global();
+        let (lifecycle, stopped_service_core) = manager
+            .pause_for_package_install()
+            .await
+            .context("failed to stop the Service core before installing the update")?;
         let install = tokio::task::spawn_blocking(move || update.install(&bytes));
-        match tokio::time::timeout(INSTALL_TIMEOUT, install).await {
-            Ok(result) => Ok(result??),
-            Err(_) => Err(anyhow::anyhow!(
-                "install timed out after {INSTALL_TIMEOUT:?}; it may still finish in the background"
-            )),
-        }
+        Ok(tokio::spawn(async move {
+            let result = match install.await {
+                Ok(result) => result.map_err(anyhow::Error::from),
+                Err(error) => Err(error.into()),
+            };
+            drop(lifecycle);
+            if result.is_err()
+                && stopped_service_core
+                && let Err(error) = manager.start_core().await
+            {
+                logging!(
+                    error,
+                    Type::System,
+                    "Failed to restart the core after the update install failed: {error:#}"
+                );
+            }
+            result
+        }))
     }
 
     /// Installs `version` for the update dialog, reusing the cache when it holds that version.

@@ -770,6 +770,7 @@
         "permissionRejectedReason": "O serviço não conseguiu confirmar que os arquivos e pastas do núcleo são seguros para execução com privilégios elevados.",
         "permissionRepairGuide": "Ver instruções de reparo",
         "sidecarFallback": "O serviço não conseguiu iniciar o núcleo. Mudou para o modo Sidecar; o serviço continua indisponível.",
+        "upgradeStateNotRestored": "Após a atualização, não foi possível restaurar o estado anterior de inicialização e execução do serviço do Clash Verge ({{state}}). Reinstalar o serviço não o restaurará; verifique-o com systemctl status clash-verge-service e ajuste-o com systemctl.",
         "uninstallSuccess": "Serviço Desinstalado com Sucesso",
         "coreVersionDrift": "O modo serviço está executando o núcleo {{running}}, mas o núcleo incluído é {{bundled}}. Abra Configurações → Versões do Mihomo para instalar {{bundled}}, ou reinstale/repare o serviço e reinicie o núcleo."
       },
