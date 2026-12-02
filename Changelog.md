@@ -112,6 +112,7 @@
 - Linux：修复 deb/rpm 升级时服务被卸载、更新流程卡死的问题
 - 修复 Linux OpenRC 环境下服务安装失败
 - Linux：修复未安装 `gsettings` 时未开启系统代理也无法保存端口设置
+- 修复 Mihomo 配置校验挂起后无法继续切换订阅或保存设置
 
 </details>
 
