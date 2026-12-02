@@ -3,6 +3,7 @@ use crate::{config::Config, process::AsyncHandler, utils::dirs};
 use anyhow::Error;
 use arc_swap::{ArcSwap, ArcSwapOption};
 use backon::{ConstantBuilder, Retryable as _};
+use clash_verge_backup_archive::BackupWriter;
 use clash_verge_logging::{Type, logging};
 use reqwest_dav::list_cmd::{ListEntity, ListFile, ListMultiStatus};
 use std::{
@@ -15,7 +16,6 @@ use std::{
 };
 use tokio::{fs, io::AsyncWriteExt as _, time::timeout};
 use tristr::alias::String;
-use zip::write::SimpleFileOptions;
 
 const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -376,9 +376,7 @@ fn create_backup_sync() -> Result<(String, TempBackupFile), Error> {
     let (zip_path, file) = create_temp_backup_file()?;
     let temporary = TempBackupFile::new(zip_path);
 
-    let mut zip = zip::ZipWriter::new(file);
-    zip.add_directory("profiles/", SimpleFileOptions::default())?;
-    let options = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+    let mut archive = BackupWriter::new(file)?;
 
     if let Ok(entries) = std::fs::read_dir(dirs::app_profiles_dir()?) {
         for entry in entries {
@@ -389,14 +387,13 @@ fn create_backup_sync() -> Result<(String, TempBackupFile), Error> {
                 let file_name = file_name_os
                     .to_str()
                     .ok_or_else(|| anyhow::Error::msg("Invalid file name encoding"))?;
-                let backup_path = format!("profiles/{}", file_name);
-                zip.start_file(backup_path, options)?;
-                zip.write_all(&std::fs::read(&path)?)?;
+                archive.start_profile(file_name)?.write_all(&std::fs::read(&path)?)?;
             }
         }
     }
-    zip.start_file(dirs::CLASH_CONFIG, options)?;
-    zip.write_all(&std::fs::read(dirs::clash_path()?)?)?;
+    archive
+        .start_file(dirs::CLASH_CONFIG)?
+        .write_all(&std::fs::read(dirs::clash_path()?)?)?;
 
     let verge_text = std::fs::read_to_string(dirs::verge_path()?)?;
     let mut verge_config: serde_json::Value = serde_yaml_ng::from_str(&verge_text)?;
@@ -406,18 +403,21 @@ fn create_backup_sync() -> Result<(String, TempBackupFile), Error> {
         obj.remove("webdav_url");
         obj.remove("startup_script");
     }
-    zip.start_file(dirs::VERGE_CONFIG, options)?;
-    zip.write_all(serde_yaml_ng::to_string(&verge_config)?.as_bytes())?;
+    archive
+        .start_file(dirs::VERGE_CONFIG)?
+        .write_all(serde_yaml_ng::to_string(&verge_config)?.as_bytes())?;
 
     let dns_config_path = dirs::app_home_dir()?.join(DNS_CONFIG);
     if dns_config_path.exists() {
-        zip.start_file(DNS_CONFIG, options)?;
-        zip.write_all(&std::fs::read(&dns_config_path)?)?;
+        archive
+            .start_file(DNS_CONFIG)?
+            .write_all(&std::fs::read(&dns_config_path)?)?;
     }
 
-    zip.start_file(dirs::PROFILE_YAML, options)?;
-    zip.write_all(&std::fs::read(dirs::profiles_path()?)?)?;
-    zip.finish()?;
+    archive
+        .start_file(dirs::PROFILE_YAML)?
+        .write_all(&std::fs::read(dirs::profiles_path()?)?)?;
+    archive.finish()?;
     Ok((zip_file_name, temporary))
 }
 

@@ -10,7 +10,6 @@ use std::{
     hash::{DefaultHasher, Hash as _, Hasher as _},
     mem::DropGuard,
     path::{Path, PathBuf},
-    str::FromStr,
     sync::{Arc, LazyLock},
 };
 use tokio::io::AsyncWriteExt as _;
@@ -298,16 +297,6 @@ pub fn get_uid(prefix: &str) -> String {
     format!("{prefix}{id}")
 }
 
-pub fn parse_str<T: FromStr>(target: &str, key: &str) -> Option<T> {
-    target.split(';').map(str::trim).find_map(|s| {
-        let mut parts = s.splitn(2, '=');
-        match (parts.next(), parts.next()) {
-            (Some(k), Some(v)) if k == key => v.parse::<T>().ok(),
-            _ => None,
-        }
-    })
-}
-
 pub fn hex_encode(bytes: &[u8]) -> String {
     const HEX: &[u8; 16] = b"0123456789abcdef";
     let mut out = String::with_capacity(bytes.len() * 2);
@@ -401,18 +390,6 @@ pub fn mask_err(err: &str) -> String {
     }
 
     result
-}
-
-pub fn get_last_part_and_decode(url: &str) -> Option<String> {
-    let path = url.split('?').next().unwrap_or("");
-    let segments: Vec<&str> = path.split('/').collect();
-    let last_segment = segments.last()?;
-
-    Some(
-        percent_encoding::percent_decode_str(last_segment)
-            .decode_utf8_lossy()
-            .to_string(),
-    )
 }
 
 pub fn open_file(path: PathBuf) -> Result<()> {

@@ -2,7 +2,7 @@ use super::{CoreManager, PROFILE_SELECTIONS_PENDING_COMMIT, RunningMode};
 use crate::core::notify::{NoticeStatus, Refresh, announce};
 use crate::core::service::StageRequest;
 use crate::{
-    config::{Config, IProfiles, runtime::IRuntime},
+    config::{Config, IProfiles, profiles::save_profiles, runtime::IRuntime},
     constants::{files, timing},
     core::{
         handle,
@@ -302,7 +302,7 @@ impl CoreManager {
             crate::config::profiles::restore_selected_nodes().await;
             return Ok(Err(outcome));
         }
-        match candidate.save_file().await {
+        match save_profiles(candidate).await {
             Ok(()) => {
                 tracing::Span::current().record("outcome", "committed");
                 Ok(Ok(guard))
