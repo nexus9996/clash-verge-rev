@@ -32,6 +32,11 @@ export interface DelayUpdate {
 
 const CACHE_TTL = 30 * 60 * 1000
 
+// Mihomo writes nanosecond fractions; the ECMAScript date-time format only
+// covers milliseconds, so longer fractions are not portable to `Date.parse`.
+const parseHistoryTime = (time: string) =>
+  Date.parse(time.replace(/(\.\d{3})\d+/, '$1'))
+
 // Proxy group names may contain spaces, so group sets are keyed by NUL.
 export const GROUP_KEY_SEPARATOR = '\u0000'
 
@@ -262,6 +267,21 @@ class DelayManager {
     // Entries are replaced, never mutated, so the cached object is shared
     // directly; readers treat it as immutable.
     return entry
+  }
+
+  /**
+   * The cached frontend measurement, unless the core has measured the member
+   * since: its own health checks (group `interval`, provider `health-check`)
+   * only reach `history`.
+   */
+  getCurrentUpdate(member: ResolvedProxyMember, group: string) {
+    const update = this.getDelayUpdate(member.ref.name, group)
+    if (!update || update.delay === -2) return update
+
+    const history = memberDetails(member)?.history
+    const last = history?.[history.length - 1]
+    if (last && parseHistoryTime(last.time) > update.updatedAt) return undefined
+    return update
   }
 
   getDelay(name: string, group: string) {
