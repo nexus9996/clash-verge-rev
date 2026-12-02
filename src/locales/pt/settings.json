@@ -597,7 +597,6 @@
       },
       "sections": {
         "general": "Configurações de DNS",
-        "fallbackFilter": "Configurações do Filtro de Fallback",
         "hosts": "Configurações de Hosts"
       },
       "fields": {
@@ -639,10 +638,6 @@
           "label": "Nameserver",
           "description": "Lista de servidores DNS, separados por vírgula"
         },
-        "fallback": {
-          "label": "Fallback",
-          "description": "Lista de servidores DNS de fallback, separados por vírgula"
-        },
         "proxy": {
           "label": "Nameserver do Servidor Proxy",
           "description": "Servidores DNS para resolução de domínios dos nós de proxy"
@@ -658,19 +653,6 @@
         "nameserverPolicy": {
           "label": "Política de Nameserver",
           "description": "Servidor DNS específico por domínio, vários servidores separados por ponto e vírgula, formato: domínio=servidor1;servidor2"
-        },
-        "geoipFiltering": {
-          "label": "Filtragem GeoIP",
-          "description": "Ativar filtragem GeoIP para o fallback"
-        },
-        "geoipCode": "Código GeoIP",
-        "fallbackIpCidr": {
-          "label": "CIDR de IP do Fallback",
-          "description": "CIDRs de IP que não usam servidores de fallback, separados por vírgula"
-        },
-        "fallbackDomain": {
-          "label": "Domínio do Fallback",
-          "description": "Domínios que usam servidores de fallback, separados por vírgula"
         },
         "hosts": {
           "label": "Hosts",

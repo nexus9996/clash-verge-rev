@@ -121,17 +121,10 @@ export const DEFAULT_DNS_CONFIG = {
     'https://doh.pub/dns-query',
     'https://dns.alidns.com/dns-query',
   ],
-  fallback: [],
   'nameserver-policy': {},
   'proxy-server-nameserver': [],
   'direct-nameserver': [],
   'direct-nameserver-follow-policy': false,
-  'fallback-filter': {
-    geoip: true,
-    'geoip-code': 'CN',
-    ipcidr: ['240.0.0.0/4', '0.0.0.0/32'],
-    domain: ['+.google.com', '+.facebook.com', '+.youtube.com'],
-  },
 }
 
 export type DnsFormValues = {
@@ -148,15 +141,10 @@ export type DnsFormValues = {
   ipv6: boolean
   fakeIpFilter: string
   nameserver: string
-  fallback: string
   defaultNameserver: string
   proxyServerNameserver: string
   directNameserver: string
   directNameserverFollowPolicy: boolean
-  fallbackGeoip: boolean
-  fallbackGeoipCode: string
-  fallbackIpcidr: string
-  fallbackDomain: string
   nameserverPolicy: string
   hosts: string // hosts设置，独立于dns
 }
@@ -176,18 +164,11 @@ export const DEFAULT_FORM_VALUES: DnsFormValues = {
   fakeIpFilter: DEFAULT_DNS_CONFIG['fake-ip-filter'].join(', '),
   defaultNameserver: DEFAULT_DNS_CONFIG['default-nameserver'].join(', '),
   nameserver: DEFAULT_DNS_CONFIG.nameserver.join(', '),
-  fallback: DEFAULT_DNS_CONFIG.fallback.join(', '),
   proxyServerNameserver:
     DEFAULT_DNS_CONFIG['proxy-server-nameserver']?.join(', ') || '',
   directNameserver: DEFAULT_DNS_CONFIG['direct-nameserver']?.join(', ') || '',
   directNameserverFollowPolicy:
     DEFAULT_DNS_CONFIG['direct-nameserver-follow-policy'] || false,
-  fallbackGeoip: DEFAULT_DNS_CONFIG['fallback-filter'].geoip,
-  fallbackGeoipCode: DEFAULT_DNS_CONFIG['fallback-filter']['geoip-code'],
-  fallbackIpcidr:
-    DEFAULT_DNS_CONFIG['fallback-filter'].ipcidr?.join(', ') || '',
-  fallbackDomain:
-    DEFAULT_DNS_CONFIG['fallback-filter'].domain?.join(', ') || '',
   nameserverPolicy: '',
   hosts: '',
 }
@@ -210,14 +191,6 @@ export function buildDnsConfig(values: DnsFormValues) {
     nameserver: parseList(values.nameserver),
     'nameserver-policy': parseNameserverPolicy(values.nameserverPolicy),
     'direct-nameserver-follow-policy': values.directNameserverFollowPolicy,
-    'fallback-filter': {
-      geoip: values.fallbackGeoip,
-      'geoip-code': values.fallbackGeoipCode,
-      ipcidr: parseList(values.fallbackIpcidr),
-      domain: parseList(values.fallbackDomain),
-    },
-
-    fallback: parseList(values.fallback),
     'proxy-server-nameserver': parseList(values.proxyServerNameserver),
     'direct-nameserver': parseList(values.directNameserver),
   }

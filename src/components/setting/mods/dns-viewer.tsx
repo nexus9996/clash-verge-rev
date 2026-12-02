@@ -124,9 +124,6 @@ export function DnsViewer({ ref }: { ref?: Ref<DialogRef> }) {
       nameserver:
         dnsConfig.nameserver?.join(', ') ??
         DEFAULT_DNS_CONFIG.nameserver.join(', '),
-      fallback:
-        dnsConfig.fallback?.join(', ') ??
-        DEFAULT_DNS_CONFIG.fallback.join(', '),
       defaultNameserver:
         dnsConfig['default-nameserver']?.join(', ') ??
         DEFAULT_DNS_CONFIG['default-nameserver'].join(', '),
@@ -139,18 +136,6 @@ export function DnsViewer({ ref }: { ref?: Ref<DialogRef> }) {
       directNameserverFollowPolicy:
         dnsConfig['direct-nameserver-follow-policy'] ??
         DEFAULT_DNS_CONFIG['direct-nameserver-follow-policy'],
-      fallbackGeoip:
-        dnsConfig['fallback-filter']?.geoip ??
-        DEFAULT_DNS_CONFIG['fallback-filter'].geoip,
-      fallbackGeoipCode:
-        dnsConfig['fallback-filter']?.['geoip-code'] ??
-        DEFAULT_DNS_CONFIG['fallback-filter']['geoip-code'],
-      fallbackIpcidr:
-        dnsConfig['fallback-filter']?.ipcidr?.join(', ') ??
-        DEFAULT_DNS_CONFIG['fallback-filter'].ipcidr.join(', '),
-      fallbackDomain:
-        dnsConfig['fallback-filter']?.domain?.join(', ') ??
-        DEFAULT_DNS_CONFIG['fallback-filter'].domain.join(', '),
       nameserverPolicy:
         formatNameserverPolicy(dnsConfig['nameserver-policy']) || '',
       hosts: formatHosts(hostsConfig) || '',
@@ -586,27 +571,6 @@ export function DnsViewer({ ref }: { ref?: Ref<DialogRef> }) {
           </Item>
 
           <Item
-            data-setting-target="settings.modals.dns.fields.fallback.label"
-            sx={{ flexDirection: 'column', alignItems: 'flex-start' }}
-          >
-            <ListItemText
-              primary={t('settings.modals.dns.fields.fallback.label')}
-              secondary={t('settings.modals.dns.fields.fallback.description')}
-            />
-            <TextField
-              fullWidth
-              multiline
-              minRows={2}
-              maxRows={4}
-              size="small"
-              spellCheck="false"
-              value={values.fallback}
-              onChange={handleChange('fallback')}
-              placeholder="https://dns.alidns.com/dns-query, https://dns.google/dns-query, https://cloudflare-dns.com/dns-query"
-            />
-          </Item>
-
-          <Item
             data-setting-target="settings.modals.dns.fields.proxy.label"
             sx={{ flexDirection: 'column', alignItems: 'flex-start' }}
           >
@@ -693,86 +657,6 @@ export function DnsViewer({ ref }: { ref?: Ref<DialogRef> }) {
               value={values.nameserverPolicy}
               onChange={handleChange('nameserverPolicy')}
               placeholder="+.arpa=10.0.0.1, rule-set:cn=https://doh.pub/dns-query;https://dns.alidns.com/dns-query"
-            />
-          </Item>
-
-          <Typography
-            variant="subtitle2"
-            sx={{ mt: 2, mb: 1, fontWeight: 'bold' }}
-          >
-            {t('settings.modals.dns.sections.fallbackFilter')}
-          </Typography>
-
-          <Item data-setting-target="settings.modals.dns.fields.geoipFiltering.label">
-            <ListItemText
-              primary={t('settings.modals.dns.fields.geoipFiltering.label')}
-              secondary={t(
-                'settings.modals.dns.fields.geoipFiltering.description',
-              )}
-            />
-            <Switch
-              edge="end"
-              checked={values.fallbackGeoip}
-              onChange={handleChange('fallbackGeoip')}
-            />
-          </Item>
-
-          <Item data-setting-target="settings.modals.dns.fields.geoipCode">
-            <ListItemText primary={t('settings.modals.dns.fields.geoipCode')} />
-            <TextField
-              size="small"
-              autoComplete="off"
-              spellCheck="false"
-              value={values.fallbackGeoipCode}
-              onChange={handleChange('fallbackGeoipCode')}
-              placeholder="CN"
-              sx={{ width: 100 }}
-            />
-          </Item>
-
-          <Item
-            data-setting-target="settings.modals.dns.fields.fallbackIpCidr.label"
-            sx={{ flexDirection: 'column', alignItems: 'flex-start' }}
-          >
-            <ListItemText
-              primary={t('settings.modals.dns.fields.fallbackIpCidr.label')}
-              secondary={t(
-                'settings.modals.dns.fields.fallbackIpCidr.description',
-              )}
-            />
-            <TextField
-              fullWidth
-              multiline
-              minRows={2}
-              maxRows={3}
-              size="small"
-              spellCheck="false"
-              value={values.fallbackIpcidr}
-              onChange={handleChange('fallbackIpcidr')}
-              placeholder="240.0.0.0/4, 127.0.0.1/8"
-            />
-          </Item>
-
-          <Item
-            data-setting-target="settings.modals.dns.fields.fallbackDomain.label"
-            sx={{ flexDirection: 'column', alignItems: 'flex-start' }}
-          >
-            <ListItemText
-              primary={t('settings.modals.dns.fields.fallbackDomain.label')}
-              secondary={t(
-                'settings.modals.dns.fields.fallbackDomain.description',
-              )}
-            />
-            <TextField
-              fullWidth
-              multiline
-              minRows={2}
-              maxRows={3}
-              size="small"
-              spellCheck="false"
-              value={values.fallbackDomain}
-              onChange={handleChange('fallbackDomain')}
-              placeholder="+.google.com, +.facebook.com, +.youtube.com"
             />
           </Item>
 
