@@ -38,7 +38,7 @@ Clash Verge Rev 是 Clash.Meta（mihomo）内核的桌面图形界面：Rust 后
 | --- | --- | --- |
 | 主进程 | `src-tauri/src/main.rs`、`lib.rs` | 窗口、托盘、配置、内核生命周期、IPC |
 | 前端 WebView | `src/` | 8 个页面，见 [07](07-shell-settings-i18n.md) |
-| 内核 | `verge-mihomo` / `verge-mihomo-alpha` | 订阅解析、代理、规则、TUN |
+| 内核 | `verge-mihomo` / `verge-mihomo-alpha` / `clash-rs`（可选） | 订阅解析、代理、规则、TUN |
 | Service（可选） | `clash-verge-service`（安装到系统） | 以特权身份运行内核并代理 IPC |
 | 内置 HTTP 服务 | `warp`，端口见 `get_embedded_server_port` | PAC 文件、单实例转发、深链入口 |
 

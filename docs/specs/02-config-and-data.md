@@ -80,6 +80,7 @@ app_home_dir = dirs::data_dir() / APP_ID
 | `notice_position` | `top-right` | 通知位置 |
 | `enable_system_titlebar` | `true` | 使用系统标题栏 |
 | `enable_global_hotkey` | `true` | 全局快捷键 |
+| `enable_hotkey_notification` | `false` | 热键操作时弹系统通知 |
 | `auto_check_update` | `true` | 自动检查更新 |
 | `auto_close_connection` | `true` | 关闭代理时断开连接 |
 | `auto_switch_selector_group` | `true` | 策略组自动切换 |

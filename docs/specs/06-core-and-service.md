@@ -2,7 +2,7 @@
 
 ## 1. 内核进程
 
-- 二进制来自 Tauri sidecar，文件名由 `clash_core` 决定：`verge-mihomo`（稳定）或 `verge-mihomo-alpha`；其他值报 `invalid clash core: {value}`。
+- 二进制来自 Tauri sidecar，文件名由 `clash_core` 决定：`verge-mihomo`（稳定）、`verge-mihomo-alpha` 或 `clash-rs`（可选内核，就绪探针超时 120 s）；其他值报 `invalid clash core: {value}`。
 - 启动参数：`-d <app_home> -f <app_home>/clash-verge.yaml`，控制器走 Unix socket / 命名管道（见 [02](02-config-and-data.md)）。
 - Service 模式使用复制到服务目录内的同版本二进制（`service_core_path`），不再用应用目录中的那份。
 

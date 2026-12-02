@@ -71,6 +71,7 @@
 - 托盘菜单由后端构建（代理组子菜单、模式、系统代理、TUN、退出）；前端只写 `tray_event`（5 个取值）与图标开关。
 - 全局热键 8 项：`open_or_close_dashboard`、`clash_mode_rule`、`clash_mode_global`、`clash_mode_direct`、`toggle_system_proxy`、`toggle_tun_mode`、`entry_lightweight_mode`、`reactivate_profiles`；存储格式 `func,key`，`+` 编码为 `PLUS`。
 - `enable_global_hotkey` 默认开；macOS 的 `Cmd+Q`/`Cmd+W` 只在窗口聚焦时注册。
+- 热键操作默认不弹系统通知（`enable_hotkey_notification` 默认关），托盘图标已反映结果。
 - 窗口尺寸与位置存 `window_state.json`；`start_page` 决定启动页。
 - 轻量模式销毁窗口、只留托盘，再次打开时恢复。
 - `enable_auto_light_weight_mode`（默认关）在闲置 `auto_light_weight_minutes` 后自动进入轻量模式。

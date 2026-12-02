@@ -7,7 +7,7 @@
 - 错误模式：`ErrorHandlingMode::Throw` —— 失败以异常抛出，前端 `try/catch` 或统一错误处理。
 - 大整数按 number 传给前端（`dangerously_cast_bigints_to_number`）。
 
-共 **105** 个命令，全部返回 `CmdResult<T> = Result<T, CommandFailure>`。
+共 **106** 个命令，全部返回 `CmdResult<T> = Result<T, CommandFailure>`。
 
 ## 2. 命令清单
 
@@ -105,7 +105,7 @@
 | `get_bundled_core_version` | 随包内核版本 |
 | `get_sidecar_failure` | Sidecar 失败快照 |
 | `get_core_startup_error` | 内核启动错误 |
-| `take_service_fallback_notice` / `take_service_repair_notice` / `take_service_owner_notice` | 一次性提示 |
+| `take_service_fallback_notice` / `take_service_repair_notice` / `take_service_owner_notice` / `take_service_upgrade_state_notice` | 一次性提示 |
 | `sync_runtime_providers` | 同步运行态 provider |
 
 ### 备份与 WebDAV（11）
