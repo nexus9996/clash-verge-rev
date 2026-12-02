@@ -14,11 +14,8 @@ on:
       - "src/services/bindings.ts"
       - "scripts/gen-contract.mjs"
       - "scripts/check-contract-changes.mjs"
-      - "biome.json"
-      - "biome.jsonc"
       - "package.json"
-      - "pnpm-lock.yaml"
-      - "pnpm-workspace.yaml"
+      - "bun.lock"
       - "scripts/contract-inputs.json"
       - ".github/workflows/contract-parity.yml"
       - ".husky/pre-push"
@@ -36,10 +33,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Install Rust Stable
+      - name: Install Rust
         uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: stable
 
       - name: Rust Cache
         uses: Swatinem/rust-cache@v2
@@ -56,17 +51,12 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libxslt1.1 libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
 
-      - name: Install pnpm
-        uses: pnpm/action-setup@v6
+      - name: Install Bun
+        uses: oven-sh/setup-bun@v2
         with:
-          run_install: false
+          bun-version: '1.4.4'
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '26.13.1'
-          cache: 'pnpm'
-
-      - run: pnpm install --frozen-lockfile
+      - run: bun install --frozen-lockfile
 
       - name: Provision sidecar placeholders for tauri-build
         run: |
@@ -77,4 +67,4 @@ jobs:
           done
 
       - name: Check generated contract without changing the checkout
-        run: pnpm gen:contract --check
+        run: bun run gen:contract --check

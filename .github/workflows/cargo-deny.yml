@@ -1,0 +1,37 @@
+name: Cargo Deny
+
+# Dependency policy: which registries and git sources may enter the graph, and
+# duplicate/wildcard bans. Advisories live in cargo-audit.yml; licenses are not
+# enforced here because deny.toml carries no license allow-list yet.
+on:
+  pull_request:
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "crates/**/Cargo.toml"
+      - "src-tauri/Cargo.toml"
+      - "deny.toml"
+      - ".github/workflows/cargo-deny.yml"
+  schedule:
+    - cron: '0 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  HUSKY: 0
+
+jobs:
+  deny:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check dependency policy
+        uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          # cargo-deny only reads the dependency graph, but cargo still enforces
+          # each dependency's rust-version; keep this in step with rust-toolchain.toml.
+          rust-version: "1.100.1"
+          command: check bans sources

@@ -30,10 +30,8 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v7
 
-      - name: Install Rust Stable
+      - name: Install Rust
         uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: stable
 
       - name: Run Cargo Audit
         uses: rustsec/audit-check@v2

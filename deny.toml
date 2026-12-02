@@ -85,6 +85,9 @@ ignore = [
 # This section is considered when running `cargo deny check licenses`
 # More documentation for the licenses section can be found here:
 # https://embarkstudios.github.io/cargo-deny/checks/licenses/cfg.html
+# Not enforced yet: an empty allow-list denies every license, so cargo-deny.yml runs
+# `check bans sources` only. To enable it, fill `allow` with the licenses actually in
+# use and switch that workflow to `check bans licenses sources`.
 [licenses]
 # List of explicitly allowed licenses
 # See https://spdx.org/licenses/ for list of possible licenses
@@ -220,12 +223,22 @@ skip-tree = [
 unknown-registry = "warn"
 # Lint level for what to happen when a crate from a git repository that is not
 # in the allow list is encountered
-unknown-git = "warn"
+unknown-git = "deny"
 # List of URLs for allowed crate registries. Defaults to the crates.io index
 # if not specified. If it is specified but empty, no registries are allowed.
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
-# List of URLs for allowed Git repositories
-allow-git = []
+# Git sources pinned in Cargo.lock. A new git dependency must be added here, which
+# is the point: it makes an unreviewed source fail the check instead of slipping in.
+allow-git = [
+  "https://github.com/clash-verge-rev/clash-verge-service-ipc",
+  "https://github.com/clash-verge-rev/sysproxy-rs",
+  "https://github.com/clash-verge-rev/tauri-plugin-mihomo",
+  "https://github.com/specta-rs/specta",
+  "https://github.com/tauri-apps/tauri-specta",
+  "https://github.com/Tunglies/tracing-estuary",
+  "https://github.com/Tunglies/tristr",
+  "https://github.com/wonfen/muda",
+]
 
 [sources.allow-org]
 # github.com organizations to allow git sources for
