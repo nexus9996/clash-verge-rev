@@ -9,7 +9,7 @@
 | 工具 | 版本 | 真源 |
 | --- | --- | --- |
 | Rust | `1.100.1`（含 `rustfmt`、`clippy`） | `rust-toolchain.toml` |
-| Node.js | `26.13.1` | CI workflow（`actions/setup-node`） |
+| Node.js | `26.14.0` | CI workflow（`actions/setup-node`） |
 | Bun | `1.4.4` | `package.json` 的 `packageManager` |
 | 前端构建 | `tsrs` + `vite` | `package.json` devDependencies |
 
