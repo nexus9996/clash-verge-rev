@@ -8,10 +8,6 @@
     {
       "name": "unusedimports",
       "specifier": "eslint-plugin-unused-imports"
-    },
-    {
-      "name": "sukka",
-      "specifier": "eslint-plugin-sukka"
     }
   ],
   "plugins": ["eslint", "typescript", "react", "import"],
@@ -197,7 +193,6 @@
     "esx/no-array-prototype-with": "error",
     "esx/no-hashbang": "error",
     "esx/no-regexp-unicode-property-escapes-2023": "error",
-    "sukka/react-prefer-destructuring-assignment": "warn",
     "no-unused-vars": [
       "warn",
       {
