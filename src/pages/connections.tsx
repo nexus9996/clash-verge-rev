@@ -32,11 +32,8 @@ import {
   ConnectionDetailRef,
 } from '@/components/connection/connection-detail'
 import { ConnectionFilterBox } from '@/components/connection/connection-filter-box'
-import { ConnectionRowItem } from '@/components/connection/connection-row-item'
-import {
-  getConnectionStartTime,
-  useConnectionRowViews,
-} from '@/components/connection/connection-row-view'
+import { VisibleConnectionRowItem } from '@/components/connection/connection-row-item'
+import { getConnectionStartTime } from '@/components/connection/connection-row-view'
 import type { ConnectionRuleKind } from '@/components/connection/connection-rule'
 import { ConnectionTable } from '@/components/connection/connection-table'
 import { ConnectionsTrafficSummary } from '@/components/connection/connections-traffic-summary'
@@ -172,10 +169,6 @@ const ConnectionsPage = () => {
     match,
     curOrderOpt,
   ])
-
-  const displayRows = useConnectionRowViews(
-    isTableLayout ? EMPTY_CONNECTIONS : filterConn,
-  )
 
   const detailRef = useRef<ConnectionDetailRef>(null!)
 
@@ -367,11 +360,11 @@ const ConnectionsPage = () => {
       ) : (
         <VirtualList
           key={connectionsType}
-          count={displayRows.length}
+          count={filterConn.length}
           estimateSize={56}
           renderItem={(i) => (
-            <ConnectionRowItem
-              row={displayRows[i]}
+            <VisibleConnectionRowItem
+              connection={filterConn[i]}
               closed={connectionsType === 'closed'}
               onShowDetail={showDetailById}
             />

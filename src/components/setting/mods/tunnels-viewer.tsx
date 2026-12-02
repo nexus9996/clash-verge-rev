@@ -15,7 +15,7 @@ import { forwardRef, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { BaseDialog } from '@/components/base'
-import { useProxiesData } from '@/hooks/data'
+import { HOME_PROXY_VIEW_REFETCH_MS, useProxiesData } from '@/hooks/data'
 import { useClash } from '@/hooks/use-clash'
 import { probeListener, type ListenerTransport } from '@/services/cmds'
 import { showNotice } from '@/services/notice-service'
@@ -114,7 +114,9 @@ export const TunnelsViewer = forwardRef<TunnelsViewerRef>((_, ref) => {
     })
   }, [draftTunnels])
 
-  const { proxyView } = useProxiesData()
+  const { proxyView } = useProxiesData(
+    open ? HOME_PROXY_VIEW_REFETCH_MS : false,
+  )
 
   const proxyGroups = useMemo(() => proxyView?.groups ?? [], [proxyView])
 
