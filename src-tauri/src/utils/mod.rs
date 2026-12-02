@@ -24,4 +24,4 @@ pub mod tmpl;
 #[cfg(target_os = "macos")]
 pub mod tray_speed;
 pub mod window_manager;
-pub mod yaml_emitter;
+pub use clash_verge_config_render::yaml_emitter;

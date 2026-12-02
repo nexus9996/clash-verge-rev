@@ -23,6 +23,7 @@ use crate::{
     utils::tmpl,
 };
 use anyhow::{Context as _, Result};
+use clash_verge_config_render::take_mapping;
 use clash_verge_logging::{Type, logging};
 use parking_lot::Mutex;
 use serde_yaml_ng::{Mapping, Value};
@@ -799,13 +800,6 @@ fn is_set(value: &Value) -> bool {
         Value::Mapping(map) => !map.is_empty(),
         Value::Number(_) | Value::Tagged(_) => true,
     }
-}
-
-fn take_mapping(config: &mut Mapping, key: &str) -> Mapping {
-    config
-        .get_mut(key)
-        .and_then(Value::as_mapping_mut)
-        .map_or_default(std::mem::take)
 }
 
 fn merge_dns_config(mut config: Mapping, mut dns_config: Mapping) -> (Mapping, Mapping) {

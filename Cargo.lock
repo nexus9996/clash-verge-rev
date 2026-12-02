@@ -987,13 +987,17 @@ dependencies = [
  "bytes",
  "chrono",
  "clash-verge-backup-archive",
+ "clash-verge-config-render",
  "clash-verge-draft",
  "clash-verge-i18n",
  "clash-verge-limiter",
  "clash-verge-logging",
  "clash-verge-media-unlock",
  "clash-verge-profile",
+ "clash-verge-profile-script",
  "clash-verge-profile-store",
+ "clash-verge-proxy-view",
+ "clash-verge-runtime-bundle",
  "clash-verge-signal",
  "clash-verge-subscription",
  "clash-verge-task",
@@ -1081,6 +1085,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "clash-verge-config-render"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "granit-parser",
+ "serde",
+ "serde_json",
+ "serde_yaml_ng",
+ "tracing",
+ "tristr",
+]
+
+[[package]]
 name = "clash-verge-draft"
 version = "0.1.0"
 dependencies = [
@@ -1141,6 +1158,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "clash-verge-profile-script"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clash-verge-logging",
+ "log",
+ "parking_lot 0.12.5",
+ "rquickjs",
+ "serde",
+ "serde_json",
+ "serde_yaml_ng",
+ "tokio",
+ "tristr",
+]
+
+[[package]]
 name = "clash-verge-profile-store"
 version = "0.1.0"
 dependencies = [
@@ -1152,6 +1185,32 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.20",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "clash-verge-proxy-view"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "serde",
+ "serde_json",
+ "specta",
+ "tauri-plugin-mihomo",
+]
+
+[[package]]
+name = "clash-verge-runtime-bundle"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clash-verge-config-render",
+ "clash-verge-logging",
+ "clash_verge_service_ipc",
+ "log",
+ "serde_yaml_ng",
+ "sha2 0.11.2",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]

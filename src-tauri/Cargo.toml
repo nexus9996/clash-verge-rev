@@ -121,6 +121,10 @@ specta-typescript = "=0.0.13"
 
 [target.'cfg(any(unix, windows))'.dependencies]
 clash-verge-profile-store = { workspace = true }
+clash-verge-proxy-view = { workspace = true }
+clash-verge-config-render = { workspace = true }
+clash-verge-runtime-bundle = { workspace = true }
+clash-verge-profile-script = { workspace = true }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2.191"

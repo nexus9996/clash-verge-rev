@@ -1,0 +1,21 @@
+[package]
+name = "clash-verge-runtime-bundle"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-only"
+
+[dependencies]
+anyhow = { workspace = true }
+clash-verge-config-render = { workspace = true }
+clash-verge-logging = { workspace = true }
+log = { workspace = true }
+clash_verge_service_ipc = { git = "https://github.com/Itsusinn/clash-verge-service-ipc.git", rev = "3c1f16bd29f41ca4b8f545bebdd1b051d12fdfe6", version = "2.8.2-clashrs.1", features = [
+  "client",
+] }
+serde_yaml_ng = { workspace = true }
+sha2 = { workspace = true }
+tokio = { workspace = true, features = ["fs"] }
+tracing = { workspace = true }
+
+[lints]
+workspace = true

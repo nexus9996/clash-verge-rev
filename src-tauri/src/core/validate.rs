@@ -286,33 +286,8 @@ impl CoreConfigValidator {
             content.contains("function main") || content.contains("const main") || content.contains("let main");
 
         // Script parsing is pure CPU; keep it off the async worker, with a timeout.
-        let syntax = crate::process::AsyncHandler::spawn_blocking(move || {
-            use rquickjs::{Context, Runtime};
-            use std::time::{Duration, Instant};
-
-            const MEMORY_LIMIT: usize = 256 * 1024 * 1024;
-            const STACK_SIZE: usize = 1024 * 1024;
-            let runtime = Runtime::new().map_err(|err| err.to_string())?;
-            runtime.set_memory_limit(MEMORY_LIMIT);
-            runtime.set_max_stack_size(STACK_SIZE);
-
-            let deadline = Instant::now() + Duration::from_secs(5);
-            runtime.set_interrupt_handler(Some(Box::new(move || Instant::now() >= deadline)));
-
-            let result = (|| -> Result<(), std::string::String> {
-                let context = Context::full(&runtime).map_err(|err| err.to_string())?;
-                context.with(|ctx| {
-                    ctx.eval::<(), _>(
-                        "var console = Object.freeze({log(...data){},info(...data){},error(...data){},debug(...data){}});",
-                    )
-                    .map_err(|err| err.to_string())?;
-                    ctx.eval::<(), _>(content.into_bytes()).map_err(|err| err.to_string())
-                })
-            })();
-
-            runtime.set_interrupt_handler(None);
-            result
-        });
+        let syntax =
+            crate::process::AsyncHandler::spawn_blocking(move || clash_verge_profile_script::validate(&content));
         let result = match tokio::time::timeout(SYNTAX_CHECK_TIMEOUT, syntax).await {
             Ok(Ok(evaluated)) => evaluated,
             Ok(Err(join_err)) => Err(format!("syntax check task failed: {join_err}")),

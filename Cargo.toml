@@ -14,6 +14,10 @@ members = [
   "crates/clash-verge-profile",
   "crates/clash-verge-profile-store",
   "crates/clash-verge-backup-archive",
+  "crates/clash-verge-proxy-view",
+  "crates/clash-verge-config-render",
+  "crates/clash-verge-runtime-bundle",
+  "crates/clash-verge-profile-script",
 ]
 resolver = "2"
 
@@ -76,6 +80,10 @@ clash-verge-widget = { path = "crates/clash-verge-widget" }
 clash-verge-subscription = { path = "crates/clash-verge-subscription" }
 clash-verge-profile = { path = "crates/clash-verge-profile" }
 clash-verge-profile-store = { path = "crates/clash-verge-profile-store" }
+clash-verge-proxy-view = { path = "crates/clash-verge-proxy-view" }
+clash-verge-config-render = { path = "crates/clash-verge-config-render" }
+clash-verge-runtime-bundle = { path = "crates/clash-verge-runtime-bundle" }
+clash-verge-profile-script = { path = "crates/clash-verge-profile-script" }
 clash-verge-backup-archive = { path = "crates/clash-verge-backup-archive" }
 tracing-estuary = { git = "https://github.com/Tunglies/tracing-estuary.git", branch = "main" }
 tauri-plugin-clash-verge-sysinfo = { path = "crates/tauri-plugin-clash-verge-sysinfo" }
