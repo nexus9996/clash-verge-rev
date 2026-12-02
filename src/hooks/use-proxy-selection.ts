@@ -8,6 +8,25 @@ interface ProxySelectionOptions {
   onError?: (error: unknown) => void
 }
 
+interface SelectableGroup {
+  type: string
+  now?: string | null
+  fixed?: string | null
+}
+
+/**
+ * A URLTest group returns to automatic selection when its pinned member is picked again.
+ * Selector and Fallback groups have no automatic target to return to, so they re-select the
+ * member instead of clearing the choice.
+ */
+export const shouldUnfixSelection = (
+  group: SelectableGroup,
+  proxyName: string,
+) =>
+  group.type === 'URLTest' &&
+  group.fixed === proxyName &&
+  group.now === proxyName
+
 interface ProxyChangeRequest {
   groupName: string
   proxyName: string

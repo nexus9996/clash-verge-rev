@@ -20,7 +20,10 @@ import {
 } from '@/components/base/sticky-virtual-list'
 import { useProxiesData, useSystemData } from '@/hooks/data'
 import { useProfiles } from '@/hooks/use-profiles'
-import { useProxySelection } from '@/hooks/use-proxy-selection'
+import {
+  shouldUnfixSelection,
+  useProxySelection,
+} from '@/hooks/use-proxy-selection'
 import { useVerge } from '@/hooks/use-verge'
 import delayManager from '@/services/delay'
 import {
@@ -484,7 +487,11 @@ function NormalProxyGroups(props: { mode: string }) {
           setHeadState(member.ref.name, { open: true })
         }
       }
-      select(group.name, member.ref.name, group.fixed!)
+      select(
+        group.name,
+        member.ref.name,
+        shouldUnfixSelection(group, member.ref.name) ? group.fixed : undefined,
+      )
     },
     [globalGroupName, select, setHeadState],
   )
