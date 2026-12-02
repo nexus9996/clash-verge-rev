@@ -25,6 +25,9 @@
 
 选择结果同时写入 `profiles.yaml` 对应档案的 `selected` 字段，内核重启后由 `activate_selected_nodes` 恢复。
 
+- 解除固定只对自动选择组生效：`URLTest` 组中被点成员同时等于 `fixed` 与 `now` 时，前端把该成员作为 `fixed` 交给选择逻辑，后端以 `unfix=true` 调用 `unfixed_proxy`（`DELETE /proxies/{group}`）；`Selector` / `Fallback` 组没有自动目标，点击同一成员只是重新选中，固定保持不变（`shouldUnfixSelection`，`src/hooks/use-proxy-selection.ts`）。
+- 解除固定时 `forget_selected_node` 删除该组在 `profiles.yaml` 的 `selected` 记录，重启后不再恢复。
+
 ## 3. 规则
 
 - 列表来自内核 `getRules`，附加信息由 `get_rules_extra()` 提供（规则类型、命中计数等）。
