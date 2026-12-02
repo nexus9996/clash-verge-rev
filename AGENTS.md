@@ -75,3 +75,18 @@ the ownership evidence the AI-slop review evaluates (see
 
 For Issue and PR work, read [`.github/AGENTS.md`](.github/AGENTS.md), including
 when using `gh` or an API without editing files under `.github/`.
+
+## Behavior Documentation
+
+- `docs/specs/README.md`
+- `docs/specs/01-product-scope.md`
+- `docs/specs/02-config-and-data.md`
+- `docs/specs/03-profiles.md`
+- `docs/specs/04-proxy-and-rules.md`
+- `docs/specs/05-traffic-views.md`
+- `docs/specs/06-core-and-service.md`
+- `docs/specs/07-shell-settings-i18n.md`
+- `docs/specs/08-ipc-events-errors.md`
+- `docs/specs/09-backup-sync-update.md`
+- `docs/out-of-scope/non-goals.md`
+- `docs/deployment-guide.md`

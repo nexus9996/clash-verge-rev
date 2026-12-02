@@ -30,7 +30,7 @@
 ## インストール
 
 [リリースページ](https://github.com/clash-verge-rev/clash-verge-rev/releases) から、ご利用のプラットフォームに対応したインストーラーをダウンロードしてください。<br>
-Windows (x64/x86)、Linux (x64/arm64)、macOS 10.15+ (Intel/Apple) をサポートしています。
+Windows (x64/arm64)、Linux (x64/arm64)、macOS 11+ (Intel/Apple) をサポートしています。
 
 #### リリースチャンネルの選び方
 
@@ -77,7 +77,7 @@ Windows (x64/x86)、Linux (x64/arm64)、macOS 10.15+ (Intel/Apple) をサポー�
 
 ## 機能
 
-- 高性能な Rust と Tauri 2 フレームワークに基づくデスクトップアプリ
+- 高性能な Rust と Tauri 3 フレームワークに基づくデスクトップアプリ
 - 組み込みの [Clash.Meta (mihomo)](https://github.com/MetaCubeX/mihomo) コアを搭載し、`Alpha` チャンネルへの切り替えも可能
 - テーマカラーやプロキシグループ／トレイアイコン、`CSS Injection` をカスタマイズできる洗練された UI
 - 設定ファイルの管理および拡張（Merge・Script 支援）、構成シンタックスヒントを提供

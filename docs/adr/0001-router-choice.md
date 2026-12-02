@@ -9,7 +9,7 @@
 
 2026-10 曾评估把 clash-verge-self 的前端架构（文件式路由、设计 token、领域查询 hook）融合进 rev，并在 `local` 上实施了一轮 TanStack Router 全量替换（`src/routes/*` 薄壳 + `routeTree.gen.ts` + `@tanstack/router-plugin`）。
 
-按 `self-to-rev-migration-plan.md` §5 的不迁移清单（D2 "TanStack Router 全量替换"、D3 "TanStack Table"、D4 "Zustand"）复核后，2026-10-22 决定回滚路由层到 dev 的 react-router 架构，其余本地前端改造（设计 token、领域查询 hook、测试、bundle 预算）保留。
+按迁移计划（`self-to-rev`，未入库）§5 的不迁移清单（D2 "TanStack Router 全量替换"、D3 "TanStack Table"、D4 "Zustand"）复核后，2026-10-22 决定回滚路由层到 dev 的 react-router 架构，其余本地前端改造（设计 token、领域查询 hook、测试、bundle 预算）保留。
 
 rev 的 react-router 足迹很小：路由表 `app/router.tsx` 十几行、8 个页面、`useNavigate`/`Outlet` 少量调用点；"无导航 loading 闪烁"是上游 `e63b8e6e` 的刻意取舍。路由层收益（重页面拆包）可用 C6 的 route-level `lazy` + intent 预加载低风险达成。
 
@@ -81,6 +81,6 @@ rev 的 react-router 足迹很小：路由表 `app/router.tsx` 十几行、8 个
 
 ## 6. 参考
 
-- `self-to-rev-migration-plan.md` §5（不迁移清单 D1–D4）与 §2（C6 拆包）
+- 迁移计划（`self-to-rev`，未入库）§5（不迁移清单 D1–D4）与 §2（C6 拆包）
 - 上游 `e63b8e6e`（移除路由 lazy/导航 loading）、C6 提交（react-router lazy + intent 预加载）
 - [目标架构](../frontend-architecture.md)、[ADR-0002](0002-design-tokens.md)、[ADR-0003](0003-state-boundary.md)

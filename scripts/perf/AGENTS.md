@@ -16,7 +16,7 @@ Review adapter source changes, including initialization and native/build configu
 for changed measurement meaning. Matching interfaces alone do not prove equivalence;
 an adapter review cannot waive other acceptance conditions.
 
-For implementation changes, run scoped ESLint, both perf TypeScript projects
+For implementation changes, run scoped oxlint, both perf TypeScript projects
 (`tsconfig.json` and `tsconfig.node.json`), formatting and relevant production checks,
 including Rust checks for native changes. Run scoped Rust Clippy before freezing
 the optimized artifact. Check ordinary-build exclusion and application-entry prerequisites.

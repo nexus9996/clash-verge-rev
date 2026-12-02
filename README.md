@@ -31,8 +31,8 @@ A Clash Meta GUI based on <a href="https://github.com/tauri-apps/tauri">Tauri</a
 
 请到发布页面下载对应的安装包：[Release page](https://github.com/clash-verge-rev/clash-verge-rev/releases)<br>
 Go to the [Release page](https://github.com/clash-verge-rev/clash-verge-rev/releases) to download the corresponding installation package<br>
-Supports Windows (x64/x86), Linux (x64/arm64) and macOS 11+ (intel/apple).
-支持 Windows (x64/x86)、Linux (x64/arm64) 和 macOS 11+ (intel/apple)。
+Supports Windows (x64/arm64), Linux (x64/arm64) and macOS 11+ (intel/apple).
+支持 Windows (x64/arm64)、Linux (x64/arm64) 和 macOS 11+ (intel/apple)。
 
 #### 我应当怎样选择发行版
 
@@ -80,13 +80,15 @@ Supports Windows (x64/x86), Linux (x64/arm64) and macOS 11+ (intel/apple).
 
 ## Features
 
-- 基于性能强劲的 Rust 和 Tauri 2 框架
-- 内置[Clash.Meta(mihomo)](https://github.com/MetaCubeX/mihomo)内核，并支持切换 `Alpha` 版本内核。
+- 基于 Rust 与 Tauri 3 框架，前端为 React 19。
+- 内置[Clash.Meta(mihomo)](https://github.com/MetaCubeX/mihomo)内核，支持稳定/ `Alpha` 内核切换与在线升级。
+- 订阅管理与增强（Merge / Script），YAML 语法校验，保存失败自动回滚。
+- 代理组、规则与 Provider 可视化编辑，节点延迟测试与网站测速。
+- 连接表、实时日志与流媒体解锁检测。
+- 系统代理和守卫、`TUN(虚拟网卡)` 模式；服务模式免重复提权。
 - 简洁美观的用户界面，支持自定义主题颜色、代理组/托盘图标以及 `CSS Injection`。
-- 配置文件管理和增强（Merge 和 Script），配置文件语法提示。
-- 系统代理和守卫、`TUN(虚拟网卡)` 模式。
-- 可视化节点和规则编辑
-- WebDav 配置备份和同步
+- 本地备份与 WebDav 备份恢复。
+- 14 种语言界面。
 
 ### FAQ
 

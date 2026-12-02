@@ -96,7 +96,7 @@ POC 达到预期，**已决策并完成正式替换**：沙箱限制全部保留
   （`115af2e4`），得 merge `6c79d7d2`（无冲突；隔离态全量门禁通过）。
 - 真实合并：`local` 上 `--no-ff` → `8aac924a`；`git diff 6c79d7d2 8aac924a` 为空。分支/worktree
   于 2026-10-20 回收，远端 `nexus/migrate/c10-rquickjs-poc` 归档；预演 commit 归档 ref
-  `refs/backup/merge-rehearsal-c10-20261019`。合并预演详情见 workspace 根目录 `MERGE-REHEARSAL.md` §7。
+  `refs/backup/merge-rehearsal-c10-20261019`。合并预演详情见当时的 `MERGE-REHEARSAL.md` §7（未入库，归档 ref 同上）。
 - 引擎测试（2026-10-20，`enhance::script` 共 13 项）：原 5 项 +
   `quickjs_supports_optional_chaining_and_nullish_coalescing`、
   `quickjs_supports_template_literals_destructuring_and_spread`、

@@ -30,7 +30,7 @@ A Clash Meta GUI built with <a href="https://github.com/tauri-apps/tauri">Tauri<
 ## Install
 
 Visit the [Release page](https://github.com/clash-verge-rev/clash-verge-rev/releases) to download the installer that matches your platform.<br>
-We provide packages for Windows (x64/x86), Linux (x64/arm64), and macOS 10.15+ (Intel/Apple).
+We provide packages for Windows (x64/arm64), Linux (x64/arm64), and macOS 11+ (Intel/Apple).
 
 #### Choosing a Release Channel
 
@@ -83,7 +83,7 @@ Join [@clash_verge_rev](https://t.me/clash_verge_re) for update announcements.
 
 ## Features
 
-- Built on high-performance Rust with the Tauri 2 framework
+- Built on high-performance Rust with the Tauri 3 framework
 - Ships with the embedded [Clash.Meta (mihomo)](https://github.com/MetaCubeX/mihomo) core and supports switching to the `Alpha` channel
 - Clean, polished UI with theme color controls, proxy group/tray icons, and `CSS Injection`
 - Enhanced profile management (Merge and Script helpers) with configuration syntax hints

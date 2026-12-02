@@ -51,7 +51,7 @@ rustup set default-host x86_64-pc-windows-msvc
 
 ### Install Bun (Package Manager)
 
-Install Bun 1.4.3 with the official installer:
+Install Bun 1.4.4 with the official installer:
 
 ```bash
 curl -fsSL https://bun.sh/install | bash
@@ -114,7 +114,7 @@ bun run build:fast
 
 ### Adding a Frontend Page
 
-The route table and the sidebar both derive from `config/navigation.ts`, so a page takes three edits:
+The route table and the sidebar both derive from `src/config/navigation.ts`, so a page takes four edits:
 
 1. **Page component** — add `src/pages/<name>.tsx` and export the component as default. Domain-specific components belong under `src/components/<domain>/`.
 2. **Route mapping** — add the page to `PAGE_ROUTES` in `src/app/route-pages.ts`:
@@ -130,7 +130,9 @@ The route table and the sidebar both derive from `config/navigation.ts`, so a pa
 
    Every page except `home` uses `{ lazy: lazyPage(() => import('@/pages/my-page')) }`: the router keeps it out of the initial bundle and preloads the chunk when the sidebar entry is hovered or focused.
 
-3. **Navigation and copy** — add the entry to `NAV_META` in `src/config/navigation.ts` (id, path, i18n label key), add its icon pair to `NAV_ICONS` in `src/components/layout/navigation-icons.tsx`, add `tabs.<id>` to all 14 `src/locales/*/layout.json` files, then run `bun run i18n:types`.
+3. **Locale sections** — list the locale sections the page and its `src/components/<domain>/` children actually use in `PAGE_LANGUAGE_SECTIONS` in `src/app/route-pages.ts`. A split page route awaits those sections before it renders; omitting one renders raw keys.
+
+4. **Navigation and copy** — add the entry to `NAV_META` in `src/config/navigation.ts` (id, path, i18n label key), add its icon pair to `NAV_ICONS` in `src/components/layout/navigation-icons.tsx`, add `tabs.<id>` to all 14 `src/locales/*/layout.json` files, then run `bun run i18n:types`.
 
 `PAGE_ROUTES` is typed as `Record<NavigationId, PageRoute>`, so a navigation entry without a page (or a page without an entry) fails `bun run typecheck`.
 
@@ -171,9 +173,9 @@ to run every command for every change. Run commands from the repository root.
 
 | Changed behavior | Relevant checks and evidence |
 | --- | --- |
-| Frontend logic or state | `pnpm lint`, `pnpm typecheck`, and existing focused tests via `pnpm test <path>`; exercise the affected user interaction. |
+| Frontend logic or state | `bun run lint`, `bun run typecheck`, and existing focused tests via `bun run test <path>`; exercise the affected user interaction. |
 | Rust logic | `cargo clippy-all`, relevant Cargo tests, and the affected failure or recovery path. Platform-specific branches require checks on those platforms. |
-| IPC or event contracts | `pnpm gen:contract --check`, frontend type checking, and inspection of both producers and consumers. |
+| IPC or event contracts | `bun run gen:contract --check`, frontend type checking, and inspection of both producers and consumers. |
 | UI or native integration | Exercise the changed flow; use a screenshot for visual changes and the native app for window, Service/Core, DNS, or system-proxy behavior. |
 | Documentation | Check wording, relative links, referenced commands, and consistency with the authoritative rule or implementation. |
 

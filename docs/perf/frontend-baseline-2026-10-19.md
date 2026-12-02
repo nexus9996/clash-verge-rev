@@ -111,11 +111,15 @@ Phase 0 不启动 Tauri 窗口，因此运行时常量留到 Phase 1 PoC 与 G1 
 3. 热导航：预热一轮后，随机顺序切换 20 次，记录耗时。
 4. 数据来源：DevTools Performance 的 navigation timing，或临时在 router 事件里 `performance.mark/measure`（PoC 分支可加，不提交）；同时录屏检查 loading 闪烁。
 5. 统计：每条路由取 p50/p95，汇总冷/热两组；基线值保存在 [`frontend-baseline.json`](frontend-baseline.json) 的后续扩展字段（Phase 4 的 `check-bundle-budget`/perf 脚本负责写入）。
-6. 自动化替代：复用 `scripts/perf/run.mjs` + `@wdio/tauri-service`（仓库已有 WebDriver 依赖），在 Phase 1 决定是否值得接入 CI。
+6. 自动化替代：WebDriver 接入需要新增脚本与 `@wdio/tauri-service` 依赖（当前仓库没有），在 Phase 1 决定是否值得接入 CI。
 
 > Phase 0 的记录口径：当前"切换 0 网络请求、0 loading"是静态事实（全 eager），不需要运行时测量即可断言；迁移后若保持不住，即 G1 失败。
 
 ## 7. 复现命令
+
+> 2026-12 注：下列是 2026-10-19 采集当时的命令。工具链迁移到 bun 后，等价入口为
+> `bun install --frozen-lockfile`、`bun run <script>`（`typecheck` / `lint` / `format:check` / `test` /
+> `knip:check` / `i18n:types` / `i18n:verify` / `web:build`），脚本名见 `package.json`。
 
 ```bash
 # 依赖（首次）

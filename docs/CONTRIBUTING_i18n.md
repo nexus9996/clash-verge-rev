@@ -51,7 +51,7 @@ Native UI strings (tray menu, notifications, dialogs) use `rust-i18n` with YAML 
 
 1. Duplicate `src/locales/en/` into `src/locales/<new-lang>/` and translate the JSON files while preserving key structure.
 2. Append the language code to `supportedLanguages` in `src/services/i18n.ts`.
-3. If the backend should expose the language, create `crates/clash-verge-i18n/<new-lang>.yml` and translate the keys used in existing YAML files.
+3. If the backend should expose the language, create `crates/clash-verge-i18n/locales/<new-lang>.yml` and translate the keys used in existing YAML files.
 4. Run `bun run i18n:format`, `bun run i18n:types`, and (optionally) `bun run i18n:check` in dry-run mode to confirm structure.
 
 ## Authoring guidelines

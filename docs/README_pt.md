@@ -30,7 +30,7 @@ Uma interface gráfica para o Clash Meta construída com <a href="https://github
 ## Instalação
 
 Acesse a [página de lançamentos](https://github.com/clash-verge-rev/clash-verge-rev/releases) e baixe o instalador correspondente à sua plataforma.<br>
-Oferecemos pacotes para Windows (x64/x86), Linux (x64/arm64) e macOS 10.15+ (Intel/Apple).
+Oferecemos pacotes para Windows (x64/arm64), Linux (x64/arm64) e macOS 11+ (Intel/Apple).
 
 #### Como escolher o canal de lançamento
 
@@ -77,7 +77,7 @@ Entre em [@clash_verge_rev](https://t.me/clash_verge_re) para acompanhar as novi
 
 ## Funcionalidades
 
-- Baseado em Rust de alto desempenho e no framework Tauri 2
+- Baseado em Rust de alto desempenho e no framework Tauri 3
 - Inclui o núcleo integrado [Clash.Meta (mihomo)](https://github.com/MetaCubeX/mihomo) e permite trocar para o canal `Alpha`
 - Interface limpa e elegante, com controles de cor do tema, ícones de grupos de proxy/bandeja e `CSS Injection`
 - Gerenciamento avançado de perfis (ferramentas Merge e Script) com sugestões de sintaxe para as configurações

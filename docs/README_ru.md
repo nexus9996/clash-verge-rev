@@ -30,7 +30,7 @@ Clash Meta GUI базируется на <a href="https://github.com/tauri-apps/
 
 Пожалуйста, перейдите на страницу релизов, чтобы скачать соответствующий установочный пакет: [Страница релизов](https://github.com/clash-verge-rev/clash-verge-rev/releases)<br>
 Перейти на [Страницу релизов](https://github.com/clash-verge-rev/clash-verge-rev/releases) to download the corresponding installation package<br>
-Поддержка Windows (x64/x86), Linux (x64/arm64) и macOS 10.15+ (intel/apple).
+Поддержка Windows (x64/arm64), Linux (x64/arm64) и macOS 11+ (intel/apple).
 
 #### Как выбрать дистрибутив?
 
@@ -73,7 +73,7 @@ Clash Meta GUI базируется на <a href="https://github.com/tauri-apps/
 
 ## Фичи
 
-- Основан на произвоительном Rust и фреймворке Tauri 2
+- Основан на произвоительном Rust и фреймворке Tauri 3
 - Имеет встроенное ядро [Clash.Meta(mihomo)](https://github.com/MetaCubeX/mihomo) и поддерживает переключение на ядро версии `Alpha`.
 - Чистый и эстетичный пользовательский интерфейс, поддержка настраиваемых цветов темы, значков прокси-группы/системного трея и `CSS Injection`。
 - Управление и расширение конфигурационными файлами (Merge и Script), подсказки по синтаксису конфигурационных файлов.
