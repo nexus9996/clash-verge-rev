@@ -695,7 +695,8 @@
     },
     "hotkey": {
       "toggles": {
-        "enableGlobal": "فعال کردن کلید میانبر سراسری"
+        "enableGlobal": "فعال کردن کلید میانبر سراسری",
+        "enableNotification": "اعلان هنگام استفاده از کلید میانبر"
       },
       "title": "تنظیمات کلیدهای میانبر",
       "functions": {

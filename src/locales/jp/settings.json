@@ -695,7 +695,8 @@
     },
     "hotkey": {
       "toggles": {
-        "enableGlobal": "グローバルホットキーを有効にする"
+        "enableGlobal": "グローバルホットキーを有効にする",
+        "enableNotification": "ホットキー操作時に通知"
       },
       "title": "ホットキー設定",
       "functions": {

@@ -475,6 +475,8 @@ export type IVerge_Deserialize = {
   /**  format: {func},{key} */
   hotkeys?: string[] | null
   enable_global_hotkey?: boolean | null
+  /**  Whether a hotkey action raises a desktop notification. */
+  enable_hotkey_notification?: boolean | null
   home_cards?: JsonValue | null
   auto_close_connection?: boolean | null
   auto_switch_selector_group?: boolean | null
@@ -575,6 +577,8 @@ export type IVerge_Serialize = {
   /**  format: {func},{key} */
   hotkeys?: string[]
   enable_global_hotkey: boolean | null
+  /**  Whether a hotkey action raises a desktop notification. */
+  enable_hotkey_notification: boolean | null
   home_cards: JsonValue | null
   auto_close_connection: boolean | null
   auto_switch_selector_group: boolean | null

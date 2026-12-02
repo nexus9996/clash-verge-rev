@@ -695,7 +695,8 @@
     },
     "hotkey": {
       "toggles": {
-        "enableGlobal": "啟用全域快速鍵"
+        "enableGlobal": "啟用全域快速鍵",
+        "enableNotification": "快速鍵操作時通知"
       },
       "title": "快速鍵設定",
       "functions": {

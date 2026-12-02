@@ -54,6 +54,9 @@ export const HotkeyViewer = forwardRef<DialogRef>((props, ref) => {
   const [enableGlobalHotkey, setEnableGlobalHotkey] = useState(
     verge?.enable_global_hotkey ?? true,
   )
+  const [enableHotkeyNotification, setEnableHotkeyNotification] = useState(
+    verge?.enable_hotkey_notification ?? false,
+  )
 
   useSettingDialog(ref, 'hotkey-viewer', open, () => ({
     open: () => {
@@ -97,6 +100,7 @@ export const HotkeyViewer = forwardRef<DialogRef>((props, ref) => {
       await patchVerge({
         hotkeys,
         enable_global_hotkey: enableGlobalHotkey,
+        enable_hotkey_notification: enableHotkeyNotification,
       })
       setOpen(false)
     } catch (err) {
@@ -127,6 +131,20 @@ export const HotkeyViewer = forwardRef<DialogRef>((props, ref) => {
           edge="end"
           checked={enableGlobalHotkey}
           onChange={(e) => setEnableGlobalHotkey(e.target.checked)}
+        />
+      </ItemWrapper>
+
+      <ItemWrapper
+        data-setting-target="settings.modals.hotkey.toggles.enableNotification"
+        style={{ marginBottom: 16 }}
+      >
+        <Typography>
+          {t('settings.modals.hotkey.toggles.enableNotification')}
+        </Typography>
+        <Switch
+          edge="end"
+          checked={enableHotkeyNotification}
+          onChange={(e) => setEnableHotkeyNotification(e.target.checked)}
         />
       </ItemWrapper>
 
