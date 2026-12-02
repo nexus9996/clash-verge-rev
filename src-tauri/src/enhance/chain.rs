@@ -1,4 +1,4 @@
-use super::SeqMap;
+use super::{SeqMap, seq::parse_groups_override};
 use crate::{config::PrfItem, utils::help};
 use clash_verge_logging::{Type, logging};
 use parking_lot::Mutex;
@@ -80,12 +80,31 @@ impl ChainItem {
                     None
                 }
             },
-            "rules" | "proxies" | "groups" => match help::read_yaml::<SeqMap>(&path).await {
+            "groups" => match fs::read_to_string(&path)
+                .await
+                .map_err(anyhow::Error::from)
+                .and_then(|content| parse_groups_override(&content).map_err(anyhow::Error::from))
+            {
+                Ok(seq_map) => Some(Self {
+                    uid,
+                    data: ChainType::Groups(seq_map),
+                }),
+                Err(error) => {
+                    logging!(
+                        warn,
+                        Type::Config,
+                        "failed to read chain file {}: {error:#}",
+                        path.display()
+                    );
+                    None
+                }
+            },
+            "rules" | "proxies" => match help::read_yaml::<SeqMap>(&path).await {
                 Ok(seq_map) => {
-                    let data = match itype {
-                        "rules" => ChainType::Rules(seq_map),
-                        "proxies" => ChainType::Proxies(seq_map),
-                        _ => ChainType::Groups(seq_map),
+                    let data = if itype == "rules" {
+                        ChainType::Rules(seq_map)
+                    } else {
+                        ChainType::Proxies(seq_map)
                     };
                     Some(Self { uid, data })
                 }

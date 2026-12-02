@@ -55,15 +55,25 @@ export const buildGroupsYaml = (
   prepend: IProxyGroupConfig[],
   append: IProxyGroupConfig[],
   deleteList: string[],
+  fallbackOrder: Map<string, string[]>,
 ) => {
   return yaml.dump(
     {
       prepend,
       append,
       delete: deleteList,
+      ...(fallbackOrder.size > 0 && {
+        'fallback-order': Object.fromEntries(fallbackOrder),
+      }),
     },
     { forceQuotes: true },
   )
+}
+
+export const orderFallbackMembers = (members: string[], order: string[]) => {
+  const ranks = new Map(order.map((member, index) => [member, index]))
+  const rank = (member: string) => ranks.get(member) ?? order.length
+  return members.slice().sort((a, b) => rank(a) - rank(b))
 }
 
 export const findRealIndex = (

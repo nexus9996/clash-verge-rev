@@ -161,9 +161,15 @@
     },
     "groupsEditor": {
       "title": "编辑代理组",
+      "fallbackPriority": {
+        "title": "编辑 {{name}} 的故障转移优先级",
+        "description": "节点按从上到下的顺序尝试。拖动节点即可调整顺序，或在拖动手柄上按空格键，用上下方向键移动，再按一次空格键确认。按 Esc 键取消本次移动。",
+        "dragHandle": "调整 {{name}} 的顺序"
+      },
       "errors": {
         "nameRequired": "代理组名称不能为空",
-        "nameExists": "代理组名称已存在"
+        "nameExists": "代理组名称已存在",
+        "profileChanged": "编辑期间代理组已变更。请先在高级模式中复制你的草稿，然后重新打开编辑器。"
       },
       "fields": {
         "type": "代理组类型",

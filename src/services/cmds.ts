@@ -8,6 +8,7 @@ import { commands } from './bindings'
 import type {
   DownloadEvent,
   ExternalControllerSettings,
+  GroupsEditorSource,
   JsonValue,
   ListenerProbe,
   LogBatch,
@@ -86,8 +87,19 @@ export async function readProfileFile(index: string) {
   return commands.readProfileFile(index)
 }
 
-export async function saveProfileFile(index: string, fileData: string) {
-  return (await commands.saveProfileFile(index, fileData)).status === 'valid'
+export async function resolveGroupsEditor(source: GroupsEditorSource) {
+  return commands.resolveGroupsEditor(source)
+}
+
+export async function saveProfileFile(
+  index: string,
+  fileData: string,
+  expectedContent?: string,
+) {
+  return (
+    (await commands.saveProfileFile(index, fileData, expectedContent ?? null))
+      .status === 'valid'
+  )
 }
 
 export async function importProfile(url: string, option?: IProfileOption) {

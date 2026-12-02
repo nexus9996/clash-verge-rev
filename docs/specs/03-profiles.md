@@ -62,14 +62,16 @@ process_seq_items（订阅自带的 seq 项）
 
 - 脚本在 QuickJS（`rquickjs`）中执行，入口必须是 `main`；扩展名只接受 `.js`，否则报 `unsupported script extension: {path}`，文件缺失报 `script not found: {path}`。
 - 档案文件统一存为 YAML；`merge` 做深合并，`script` 做函数式改写。
+- Groups 覆写的 `fallback-order` 把订阅中 `type: fallback` 组名映射到节点优先级：生成运行时配置时按该顺序重排组内 `proxies`，未列入的节点保持订阅顺序。订阅刷新时先按新成员重算优先级并写回覆写文件，再落盘订阅，因此刷新失败不会留下比订阅更新的顺序。
 
 ## 6. 校验与回滚
 
-编辑档案正文走 `save_profile_file(index, file_data)`：
+编辑档案正文走 `save_profile_file(index, file_data, expected_content)`：
 
-1. 原子写临时文件后替换。
-2. 用随包内核做语法与语义校验，指纹写入 `validation-state`。
-3. 校验失败**恢复原文件**并返回失败，前端提示 `shared.feedback.validation.config.failed`（含回滚说明）。
+1. 传入 `expected_content` 且与当前正文不一致时拒绝写入，失败码 `PROFILE_GROUPS_CHANGED`，前端提示重新打开编辑器。
+2. 原子写临时文件后替换。
+3. 用随包内核做语法与语义校验，指纹写入 `validation-state`。Groups 覆写额外做 `fallback-order` 解析校验，先于落盘。
+4. 校验失败**恢复原文件**并返回失败，前端提示 `shared.feedback.validation.config.failed`（含回滚说明）。
 
 其他校验入口：`enhance_profiles()` 生成整链并校验，失败码 `PROFILE_ENHANCE_FAILED`；DNS 片段另有 `validate_dns_config`（见 [06](06-core-and-service.md)）。
 
@@ -79,7 +81,8 @@ process_seq_items（订阅自带的 seq 项）
 | --- | --- |
 | `view_profile(index)` | 返回查看器数据（不落盘） |
 | `read_profile_file(index)` | 读正文；文件不存在报 `file not found "{path}"`，字段为空报 `the file field is null` |
-| `save_profile_file(index, file_data)` | 见 §6 |
+| `save_profile_file(index, file_data, expected_content)` | 见 §6 |
+| `resolve_groups_editor(source)` | `source` 为 `{subscription: uid}` 或 `{override: text}`；返回「编辑代理组」需要的 `proxy-groups` / `proxies` / `proxy-providers` 名称列表，覆写无法解析时返回 `null` |
 
 编辑器为 CodeMirror 6（`src/components/base/codemirror/`），YAML 高亮与补全由本地语言包提供。
 

@@ -7,7 +7,7 @@
 - 错误模式：`ErrorHandlingMode::Throw` —— 失败以异常抛出，前端 `try/catch` 或统一错误处理。
 - 大整数按 number 传给前端（`dangerously_cast_bigints_to_number`）。
 
-共 **106** 个命令，全部返回 `CmdResult<T> = Result<T, CommandFailure>`。
+共 **107** 个命令，全部返回 `CmdResult<T> = Result<T, CommandFailure>`。
 
 ## 2. 命令清单
 
@@ -57,7 +57,7 @@
 | `set_dns_override` / `take_dns_override_notice` | 按档案 DNS 覆盖 |
 | `get_clash_logs` | 内核历史日志 |
 
-### 订阅档案（13）
+### 订阅档案（14）
 
 | 命令 | 说明 |
 | --- | --- |
@@ -67,7 +67,7 @@
 | `reorder_profile` | 拖拽排序 |
 | `patch_profiles_config` | 切换当前档案 |
 | `enhance_profiles` | 生成增强链并校验 |
-| `view_profile` / `read_profile_file` / `save_profile_file` | 查看与编辑正文 |
+| `view_profile` / `read_profile_file` / `save_profile_file` / `resolve_groups_editor` | 查看、编辑正文与代理组编辑器数据 |
 | `get_next_update_time` | 下次定时更新时间 |
 
 ### 应用配置（2）

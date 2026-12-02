@@ -4,6 +4,7 @@ use super::{
     profile_storage,
 };
 use crate::core::notify::{Refresh, announce};
+use crate::enhance::seq::reconcile_groups_override;
 use crate::{
     core::{handle, tray::Tray},
     process::AsyncHandler,
@@ -26,6 +27,7 @@ use serde_yaml_ng::Mapping;
 use std::num::NonZeroUsize;
 use std::{
     collections::HashMap,
+    io::ErrorKind,
     panic::AssertUnwindSafe,
     path::{Component, Path, PathBuf},
     sync::OnceLock,
@@ -319,6 +321,41 @@ pub(crate) async fn profiles_save_file_safe() -> Result<()> {
     with_profiles_edit(|profiles| async move { save_profiles(&profiles).await.map(|_| profiles) }).await
 }
 
+/// Rewrites the Groups override so its fallback priorities match the incoming subscription.
+///
+/// The order is reconciled before the subscription lands, so a failed refresh never leaves the
+/// saved priority newer than the members it ranks.
+async fn reconciled_groups_override(
+    profiles: &IProfiles,
+    uid: &str,
+    subscription: &str,
+) -> Result<Option<(PathBuf, std::string::String)>> {
+    let Some(groups_uid) = profiles
+        .get_item(uid)
+        .ok()
+        .and_then(|item| item.current_groups().cloned())
+    else {
+        return Ok(None);
+    };
+    let Some(file) = profiles
+        .get_item(&groups_uid)
+        .ok()
+        .filter(|item| item.itype.as_deref() == Some("groups"))
+        .and_then(|item| item.file.clone())
+    else {
+        return Ok(None);
+    };
+    let path = dirs::app_profiles_dir()?.join(file.as_str());
+    let overrides = match tokio::fs::read_to_string(&path).await {
+        Ok(content) => content,
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error).with_context(|| format!("failed to read Groups override \"{file}\"")),
+    };
+    let updated = reconcile_groups_override(&overrides, subscription)
+        .with_context(|| format!("failed to reconcile Groups override \"{file}\""))?;
+    Ok(updated.map(|content| (path, content)))
+}
+
 pub(crate) async fn apply_remote_refresh_safe(
     uid: &str,
     url: &str,
@@ -354,6 +391,11 @@ pub(crate) async fn apply_remote_refresh_safe(
                         .clone()
                         .context("missing profile filename")?;
                     profile_file_path(&file)?;
+                    if let Some((groups_path, content)) =
+                        reconciled_groups_override(&candidate, &uid, &refresh.body).await?
+                    {
+                        help::save_yaml_str(&groups_path, &content, None).await?;
+                    }
                     let candidate = profile_storage::commit_refresh(uid, candidate, refresh.body).await?;
                     *persisted = true;
                     Ok((candidate, ()))

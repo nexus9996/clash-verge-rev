@@ -213,9 +213,20 @@ export const commands = {
     __TAURI_INVOKE<null>('delete_profile', { index }),
   readProfileFile: (index: string) =>
     __TAURI_INVOKE<string>('read_profile_file', { index }),
+  /**  Reads a profile file in the shape the groups editor consumes. */
+  resolveGroupsEditor: (source: GroupsEditorSource) =>
+    __TAURI_INVOKE<YamlValue | null>('resolve_groups_editor', { source }),
   /**  保存profiles的配置 */
-  saveProfileFile: (index: string, fileData: string | null) =>
-    __TAURI_INVOKE<ValidationOutcome>('save_profile_file', { index, fileData }),
+  saveProfileFile: (
+    index: string,
+    fileData: string | null,
+    expectedContent: string | null,
+  ) =>
+    __TAURI_INVOKE<ValidationOutcome>('save_profile_file', {
+      index,
+      fileData,
+      expectedContent,
+    }),
   getNextUpdateTime: (uid: string) =>
     __TAURI_INVOKE<number | null>('get_next_update_time', { uid }),
   createLocalBackup: () => __TAURI_INVOKE<null>('create_local_backup'),
@@ -348,6 +359,10 @@ export type FailedOperation =
   | 'systemProxyDisable'
   | 'systemProxyRestore'
   | 'systemProxyGuard'
+
+export type GroupsEditorSource =
+  | ({ subscription: string } & { override?: never })
+  | ({ override: string } & { subscription?: never })
 
 export type HttpTextResponse = {
   status: number
