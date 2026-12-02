@@ -14,7 +14,6 @@ type ProfileSummary = {
 
 interface ProxyListStateInput {
   mode: string
-  profiles?: ProfileSummary
   isProfilesPending: boolean
   isProxyViewPending: boolean
   isRunningModePending: boolean
@@ -27,12 +26,10 @@ const isSubscriptionProfile = (item: { type?: string | null }): boolean =>
 export type ProxyListState =
   | { kind: 'direct' }
   | { kind: 'loading' }
-  | { kind: 'empty'; reason: ProxyEmptyStateReason }
   | { kind: 'render' }
 
 export const resolveProxyListState = ({
   mode,
-  profiles,
   isProfilesPending,
   isProxyViewPending,
   isRunningModePending,
@@ -43,20 +40,6 @@ export const resolveProxyListState = ({
     return { kind: 'loading' }
   }
 
-  if (profiles) {
-    const subscriptions = (profiles.items ?? []).filter(isSubscriptionProfile)
-    if (subscriptions.length === 0) {
-      return { kind: 'empty', reason: 'no-subscriptions' }
-    }
-
-    const hasActiveSubscription = subscriptions.some(
-      (item) => item.uid === profiles.current,
-    )
-    if (!hasActiveSubscription) {
-      return { kind: 'empty', reason: 'inactive-subscription' }
-    }
-  }
-
   return { kind: 'render' }
 }
 
@@ -64,10 +47,23 @@ export const resolveProxyListState = ({
 export const resolveEmptyListReason = ({
   runningMode,
   isProxyViewError,
+  profiles,
 }: {
   runningMode?: string
   isProxyViewError: boolean
-}): ProxyEmptyStateReason =>
-  runningMode === 'NotRunning' || isProxyViewError
-    ? 'core-unavailable'
-    : 'no-proxy-info'
+  profiles?: ProfileSummary
+}): ProxyEmptyStateReason => {
+  if (runningMode === 'NotRunning' || isProxyViewError) {
+    return 'core-unavailable'
+  }
+
+  if (profiles) {
+    const subscriptions = (profiles.items ?? []).filter(isSubscriptionProfile)
+    if (subscriptions.length === 0) return 'no-subscriptions'
+    if (!subscriptions.some((item) => item.uid === profiles.current)) {
+      return 'inactive-subscription'
+    }
+  }
+
+  return 'no-proxy-info'
+}
