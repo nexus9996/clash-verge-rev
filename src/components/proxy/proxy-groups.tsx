@@ -92,10 +92,15 @@ interface Props {
 function useEmptyRenderList() {
   const { isProxyViewError } = useProxiesData()
   const { runningMode } = useSystemData()
+  const { profiles } = useProfiles()
 
   return (
     <ProxyEmptyState
-      reason={resolveEmptyListReason({ runningMode, isProxyViewError })}
+      reason={resolveEmptyListReason({
+        runningMode,
+        isProxyViewError,
+        profiles,
+      })}
     />
   )
 }
@@ -690,7 +695,6 @@ export const ProxyGroups = (props: Props) => {
 
   const listState = resolveProxyListState({
     mode,
-    profiles,
     isProfilesPending: !profiles && isProfilesLoading,
     isProxyViewPending,
     isRunningModePending,
@@ -701,8 +705,6 @@ export const ProxyGroups = (props: Props) => {
       return <BaseEmpty textKey="proxies.page.messages.directMode" />
     case 'loading':
       return <BaseLoading />
-    case 'empty':
-      return <ProxyEmptyState reason={listState.reason} />
     case 'render':
       return isChainMode ? (
         <ChainProxyGroups
