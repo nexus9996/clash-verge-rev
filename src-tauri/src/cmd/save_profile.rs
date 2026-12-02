@@ -2,7 +2,7 @@ use super::CmdResult;
 use crate::{
     cmd::StringifyErr as _,
     cmd::validate::{ValidationNoticeTarget, handle_validation_notice},
-    config::{Config, IProfiles, read_profile_item_file},
+    config::{Config, IProfiles, profile_storage, profiles::PROFILE_WRITE_LOCK, read_profile_item_file},
     core::auto_backup::{self, AutoBackupTrigger},
     core::{
         CoreManager, handle,
@@ -33,6 +33,9 @@ pub async fn save_profile_file(
         "Script" => Some(AutoBackupTrigger::GlobalScript),
         _ => None,
     };
+
+    let _profile_write = PROFILE_WRITE_LOCK.lock().await;
+    let profile_guard = profile_storage::write().await.stringify_err()?;
 
     // 在异步操作前获取必要元数据并释放锁
     let (rel_path, is_merge_file, is_script_file, affects_runtime) = {
@@ -66,12 +69,18 @@ pub async fn save_profile_file(
     help::save_yaml_str(&file_path, &file_data, None)
         .await
         .stringify_err()?;
+    drop(profile_guard);
+
+    let original = OriginalProfileFile {
+        content: &original_content,
+        existed: original_existed,
+        written: &file_data,
+    };
 
     let changes_applied = handle_saved_profile_file(
         &file_path_str,
         &file_path,
-        &original_content,
-        original_existed,
+        &original,
         is_merge_file,
         is_script_file,
         affects_runtime,
@@ -87,13 +96,19 @@ pub async fn save_profile_file(
     Ok(changes_applied)
 }
 
-async fn restore_original(
-    file_path: &std::path::Path,
-    original_content: &str,
-    original_existed: bool,
-) -> CmdResult<()> {
-    if original_existed {
-        help::save_yaml_str(file_path, original_content, None)
+struct OriginalProfileFile<'a> {
+    content: &'a str,
+    existed: bool,
+    written: &'a str,
+}
+
+async fn restore_original(file_path: &std::path::Path, original: &OriginalProfileFile<'_>) -> CmdResult<()> {
+    let _guard = profile_storage::write().await.stringify_err()?;
+    if fs::read(file_path).await.stringify_err()? != original.written.as_bytes() {
+        return Err("profile file changed during validation".into());
+    }
+    if original.existed {
+        help::save_yaml_str(file_path, original.content, None)
             .await
             .stringify_err()
     } else {
@@ -133,8 +148,7 @@ const fn needs_standalone_validation(affects_runtime: bool, is_merge_file: bool,
 async fn handle_saved_profile_file(
     file_path_str: &str,
     file_path: &std::path::Path,
-    original_content: &str,
-    original_existed: bool,
+    original: &OriginalProfileFile<'_>,
     is_merge_file: bool,
     is_script_file: bool,
     affects_runtime: bool,
@@ -155,13 +169,13 @@ async fn handle_saved_profile_file(
             Ok(outcome) if outcome.is_valid() => {}
             Ok(outcome) => {
                 logging!(warn, Type::Config, "[cmd配置save] 文件验证失败: {}", outcome);
-                restore_original(file_path, original_content, original_existed).await?;
+                restore_original(file_path, original).await?;
                 handle_validation_notice(&outcome, target, file_type);
                 return Ok(outcome);
             }
             Err(e) => {
                 logging!(error, Type::Config, "[cmd配置save] 验证过程发生错误: {e:#}");
-                restore_original(file_path, original_content, original_existed).await?;
+                restore_original(file_path, original).await?;
                 return Err(e.to_string().into());
             }
         }
@@ -189,13 +203,13 @@ async fn handle_saved_profile_file(
         }
         Ok(outcome) => {
             logging!(warn, Type::Config, "[cmd配置save] 运行时配置应用失败: {}", outcome);
-            restore_original(file_path, original_content, original_existed).await?;
+            restore_original(file_path, original).await?;
             handle_validation_notice(&outcome, ValidationNoticeTarget::Runtime, "运行时配置");
             Ok(outcome)
         }
         Err(err) => {
             logging!(error, Type::Config, "[cmd配置save] 运行时配置应用错误: {err:#}");
-            restore_original(file_path, original_content, original_existed).await?;
+            restore_original(file_path, original).await?;
             Err(err.to_string().into())
         }
     }

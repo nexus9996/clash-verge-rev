@@ -28,6 +28,7 @@ clippy = ["tauri/test"]
 # The perf-harness feature and its main.rs wiring are parked until
 # tauri-plugin-wdio-webdriver publishes a tauri 3 release; restore both
 # from git history together with the crate dependency.
+profile-store-windows = []
 
 [package.metadata.bundle]
 identifier = "io.github.clash-verge-rev.clash-verge-rev"
@@ -36,6 +37,7 @@ identifier = "io.github.clash-verge-rev.clash-verge-rev"
 tauri-build = { version = "3.0.0-alpha.3", features = [] }
 
 [dependencies]
+tempfile = { workspace = true }
 clash-verge-draft = { workspace = true }
 clash-verge-task = { workspace = true }
 clash-verge-media-unlock = { workspace = true }
@@ -117,6 +119,9 @@ specta = { version = "=2.0.0-rc.26", features = ["derive", "function", "serde_js
 tauri-specta = { version = "=2.0.0-rc.25", features = ["derive", "typescript"] }
 specta-typescript = "=0.0.13"
 
+[target.'cfg(any(unix, windows))'.dependencies]
+clash-verge-profile-store = { workspace = true }
+
 [target.'cfg(unix)'.dependencies]
 libc = "0.2.191"
 
@@ -155,6 +160,7 @@ objc2-app-kit = { version = "0.3.2", features = [
 apple-native-keyring-store = { version = "1", features = ["keychain"] }
 
 [target.'cfg(windows)'.dependencies]
+zip = { workspace = true }
 deelevate = { workspace = true }
 quick-xml = "0.42.0"
 runas = "=1.2.0"

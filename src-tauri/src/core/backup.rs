@@ -365,6 +365,8 @@ fn create_temp_backup_file() -> Result<(PathBuf, std::fs::File), Error> {
 
 #[tracing::instrument(name = "create_backup", skip_all, level = "debug")]
 pub async fn create_backup() -> Result<(String, TempBackupFile), Error> {
+    // Keep the profile index and bodies consistent while the blocking task reads them.
+    let _profile_guard = crate::config::profile_storage::read().await?;
     AsyncHandler::spawn_blocking(create_backup_sync)
         .await
         .map_err(|join| anyhow::anyhow!("backup task failed: {join}"))?
@@ -391,6 +393,7 @@ fn create_backup_sync() -> Result<(String, TempBackupFile), Error> {
             }
         }
     }
+    let profile_index = std::fs::read(dirs::profiles_path()?)?;
     archive
         .start_file(dirs::CLASH_CONFIG)?
         .write_all(&std::fs::read(dirs::clash_path()?)?)?;
@@ -414,9 +417,7 @@ fn create_backup_sync() -> Result<(String, TempBackupFile), Error> {
             .write_all(&std::fs::read(&dns_config_path)?)?;
     }
 
-    archive
-        .start_file(dirs::PROFILE_YAML)?
-        .write_all(&std::fs::read(dirs::profiles_path()?)?)?;
+    archive.start_file(dirs::PROFILE_YAML)?.write_all(&profile_index)?;
     archive.finish()?;
     Ok((zip_file_name, temporary))
 }
