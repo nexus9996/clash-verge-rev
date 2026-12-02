@@ -16,12 +16,8 @@ target
 .claude
 .zed
 
-
 # pnpm lockfile from upstream dev; local manages dependencies with bun (bun.lock)
 pnpm-lock.yaml
 
 # Local environment files
 .env
-
-# Generated macOS widget bundle
-/src-tauri/generated/widget/

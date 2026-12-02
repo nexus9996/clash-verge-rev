@@ -85,15 +85,3 @@ tray:
     systemProxy: Proxy do sistema
     tun: TUN
     profile: Perfil
-
-widget:
-  unavailable: Abrir o Clash Verge
-  failed: Falha na atualização; verifique o Clash Verge
-  'on': 'Ligado'
-  'off': 'Desligado'
-  unknown: Desconhecido
-  name: Roteamento do Clash Verge
-  description: Modo de roteamento, TUN e controles do proxy do sistema.
-  update: Atualizar o Clash Verge
-  setting: Configuração
-  value: Valor

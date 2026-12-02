@@ -2,20 +2,14 @@
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "identifier": "io.github.clash-verge-rev.clash-verge-rev",
   "productName": "Clash Verge",
-  "build": {
-    "beforeBundleCommand": "node crates/clash-verge-widget/build/bundle.mjs"
-  },
   "bundle": {
     "targets": ["app", "dmg"],
     "macOS": {
-      "frameworks": ["generated/widget/VergeWidgetBridge.dylib"],
-      "files": {
-        "PlugIns/VergeWidget.appex": "generated/widget/VergeWidget.appex"
-      },
+      "frameworks": [],
       "minimumSystemVersion": "11.0",
       "exceptionDomain": "",
       "signingIdentity": null,
-      "entitlements": "generated/widget/Host.entitlements",
+      "entitlements": "packages/macos/entitlements.plist",
       "dmg": {
         "background": "images/background.png",
         "appPosition": {
@@ -35,7 +29,7 @@
           "y": 180
         }
       },
-      "infoPlist": "generated/widget/Host.plist"
+      "infoPlist": "packages/macos/info_merge.plist"
     }
   }
 }

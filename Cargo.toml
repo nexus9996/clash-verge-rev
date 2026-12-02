@@ -9,7 +9,6 @@ members = [
   "crates/tauri-plugin-clash-verge-sysinfo",
   "crates/clash-verge-i18n",
   "crates/clash-verge-limiter",
-  "crates/clash-verge-widget",
   "crates/clash-verge-subscription",
   "crates/clash-verge-profile",
   "crates/clash-verge-profile-store",
@@ -76,7 +75,6 @@ clash-verge-logging = { path = "crates/clash-verge-logging" }
 clash-verge-signal = { path = "crates/clash-verge-signal" }
 clash-verge-i18n = { path = "crates/clash-verge-i18n" }
 clash-verge-limiter = { path = "crates/clash-verge-limiter" }
-clash-verge-widget = { path = "crates/clash-verge-widget" }
 clash-verge-subscription = { path = "crates/clash-verge-subscription" }
 clash-verge-profile = { path = "crates/clash-verge-profile" }
 clash-verge-profile-store = { path = "crates/clash-verge-profile-store" }
