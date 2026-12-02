@@ -1,4 +1,4 @@
-use crate::config::MixedPort;
+use crate::config::{Config, MixedPort};
 use anyhow::Result;
 use base64::{Engine as _, engine::general_purpose};
 use encoding_rs::{Encoding, UTF_8};
@@ -106,6 +106,85 @@ struct ClientKey {
 }
 
 static CLIENT_CACHE: OnceLock<Mutex<HashMap<ClientKey, Client>>> = OnceLock::new();
+
+/// Host the app uses to reach its own Core's mixed inbound.
+///
+/// `bind-address` only takes effect when `allow-lan` is on; the Core otherwise
+/// listens on loopback. Wildcard binds stay reachable through loopback.
+fn local_proxy_host(allow_lan: bool, bind_address: Option<&str>) -> &str {
+    const LOOPBACK: &str = "127.0.0.1";
+
+    if !allow_lan {
+        return LOOPBACK;
+    }
+
+    match bind_address {
+        Some(address) if !matches!(address, "*" | "0.0.0.0" | "::") => address,
+        _ => LOOPBACK,
+    }
+}
+
+/// Builds the proxy URL for `ProxyType::Localhost`.
+///
+/// The mixed inbound can require basic auth (`authentication`), so the first
+/// usable credential is embedded; `url` percent-encodes both parts.
+fn local_proxy_url(
+    port: u16,
+    allow_lan: bool,
+    bind_address: Option<&str>,
+    authentication: &[std::string::String],
+) -> Result<std::string::String> {
+    let host = local_proxy_host(allow_lan, bind_address);
+    let host = host.trim_start_matches('[').trim_end_matches(']');
+    let authority = if host.contains(':') {
+        format!("[{host}]")
+    } else {
+        host.to_owned()
+    };
+
+    let mut url = Url::parse(&format!("http://{authority}:{port}"))?;
+    if let Some((user, password)) = authentication.iter().find_map(|entry| {
+        let (user, password) = entry.split_once(':')?;
+        (!user.is_empty() && !password.is_empty()).then_some((user, password))
+    }) {
+        url.set_username(user)
+            .map_err(|()| anyhow::anyhow!("mixed inbound username is not a valid URL user"))?;
+        url.set_password(Some(password))
+            .map_err(|()| anyhow::anyhow!("mixed inbound password is not a valid URL password"))?;
+    }
+
+    Ok(url.to_string())
+}
+
+/// Reads the Core settings that decide how the app reaches the mixed inbound.
+async fn local_proxy_options() -> (bool, Option<std::string::String>, Vec<std::string::String>) {
+    let clash = Config::clash().await.latest_arc();
+
+    let allow_lan = clash
+        .0
+        .get("allow-lan")
+        .and_then(|value| value.as_bool())
+        .unwrap_or(false);
+    let bind_address = clash
+        .0
+        .get("bind-address")
+        .and_then(|value| value.as_str())
+        .map(str::trim)
+        .filter(|address| !address.is_empty() && *address != "*")
+        .map(ToOwned::to_owned);
+    let authentication = clash
+        .0
+        .get("authentication")
+        .and_then(|value| value.as_sequence())
+        .map_or_else(Vec::new, |entries| {
+            entries
+                .iter()
+                .filter_map(|entry| entry.as_str().map(ToOwned::to_owned))
+                .collect()
+        });
+
+    (allow_lan, bind_address, authentication)
+}
 
 pub struct NetworkManager;
 
@@ -312,7 +391,13 @@ impl NetworkManager {
             ProxyType::None => None,
             ProxyType::Localhost => {
                 let port = MixedPort::desired().await;
-                Some(format!("http://127.0.0.1:{port}"))
+                let (allow_lan, bind_address, authentication) = local_proxy_options().await;
+                Some(local_proxy_url(
+                    port,
+                    allow_lan,
+                    bind_address.as_deref(),
+                    &authentication,
+                )?)
             }
             ProxyType::System => {
                 // Reading the OS proxy spawns helper processes on Linux, so it
@@ -454,7 +539,7 @@ impl NetworkManager {
 
 #[cfg(test)]
 mod tests {
-    use super::{append_limited_chunk, decode_text_response};
+    use super::{append_limited_chunk, decode_text_response, local_proxy_url};
     use reqwest::header::{CONTENT_TYPE, HeaderMap, HeaderValue};
 
     #[test]
@@ -479,5 +564,78 @@ mod tests {
                 .is_none()
         );
         assert_eq!(decode_text_response(&[0x80], &headers), "€");
+    }
+
+    #[test]
+    fn local_proxy_url_defaults_to_loopback() {
+        assert_eq!(
+            local_proxy_url(7897, false, None, &[]).unwrap(),
+            "http://127.0.0.1:7897/"
+        );
+    }
+
+    #[test]
+    fn local_proxy_url_uses_the_lan_bind_address_when_allowed() {
+        assert_eq!(
+            local_proxy_url(7897, true, Some("192.168.1.10"), &[]).unwrap(),
+            "http://192.168.1.10:7897/"
+        );
+    }
+
+    #[test]
+    fn local_proxy_url_ignores_bind_address_without_allow_lan() {
+        assert_eq!(
+            local_proxy_url(7897, false, Some("192.168.1.10"), &[]).unwrap(),
+            "http://127.0.0.1:7897/"
+        );
+    }
+
+    #[test]
+    fn local_proxy_url_keeps_wildcard_binds_reachable_through_loopback() {
+        for bind in ["*", "0.0.0.0", "::"] {
+            assert_eq!(
+                local_proxy_url(7897, true, Some(bind), &[]).unwrap(),
+                "http://127.0.0.1:7897/"
+            );
+        }
+    }
+
+    #[test]
+    fn local_proxy_url_brackets_ipv6_binds() {
+        for bind in ["fe80::1", "[fe80::1]"] {
+            assert_eq!(
+                local_proxy_url(7897, true, Some(bind), &[]).unwrap(),
+                "http://[fe80::1]:7897/"
+            );
+        }
+    }
+
+    #[test]
+    fn local_proxy_url_carries_mixed_inbound_credentials() {
+        let url = local_proxy_url(7897, false, None, &[String::from("verge:s3cret")]).unwrap();
+        assert_eq!(url, "http://verge:s3cret@127.0.0.1:7897/");
+    }
+
+    #[test]
+    fn local_proxy_url_percent_encodes_credentials() {
+        let url = local_proxy_url(7897, false, None, &[String::from("user:p@ss:word")]).unwrap();
+        assert_eq!(url, "http://user:p%40ss%3Aword@127.0.0.1:7897/");
+    }
+
+    #[test]
+    fn local_proxy_url_skips_unusable_authentication_entries() {
+        let url = local_proxy_url(
+            7897,
+            false,
+            None,
+            &[
+                String::from("no-colon"),
+                String::from(":empty-user"),
+                String::from("empty-password:"),
+                String::from("user:pass"),
+            ],
+        )
+        .unwrap();
+        assert_eq!(url, "http://user:pass@127.0.0.1:7897/");
     }
 }
