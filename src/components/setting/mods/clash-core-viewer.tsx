@@ -123,22 +123,19 @@ export function ClashCoreViewer({ ref }: { ref?: Ref<DialogRef> }) {
     try {
       const result = await mutate(
         () =>
-          downloadClashCore(
-            core,
-            (event) => {
-              if (event.event === 'Started') {
-                setDownload({
-                  downloaded: 0,
-                  total: event.data.contentLength ?? 0,
-                })
-              } else if (event.event === 'Progress') {
-                setDownload((prev) => ({
-                  ...prev,
-                  downloaded: prev.downloaded + event.data.chunkLength,
-                }))
-              }
-            },
-          ),
+          downloadClashCore(core, (event) => {
+            if (event.event === 'Started') {
+              setDownload({
+                downloaded: 0,
+                total: event.data.contentLength ?? 0,
+              })
+            } else if (event.event === 'Progress') {
+              setDownload((prev) => ({
+                ...prev,
+                downloaded: prev.downloaded + event.data.chunkLength,
+              }))
+            }
+          }),
         { id: 'download-clash-core' },
       )
       // false means the download was cancelled

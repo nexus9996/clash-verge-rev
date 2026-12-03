@@ -628,7 +628,6 @@ async function resolveServiceBundle() {
   }
 }
 
-
 /// The NSIS installer publishes the bundled cores into the service's approved directory and must
 /// attest exactly the bytes it unpacked. The digests are computed here, where the sidecars land,
 /// and reach installer.nsi through the installerHooks include (see tauri.windows.conf.json).
@@ -641,9 +640,7 @@ const CORE_HASHES_NSH = path.join(
 )
 async function resolveCoreHashes() {
   const lines = []
-  for (const [define, name] of [
-    ['MIHOMO_SHA256', 'verge-mihomo'],
-  ]) {
+  for (const [define, name] of [['MIHOMO_SHA256', 'verge-mihomo']]) {
     const sidecar = path.join(SIDECAR_DIR, `${name}-${SIDECAR_HOST}.exe`)
     // An unbundled sidecar leaves its define unset, which the NSIS template
     // already treats as "do not install this core".
