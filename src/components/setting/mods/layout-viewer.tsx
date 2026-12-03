@@ -184,6 +184,11 @@ export const LayoutViewer = forwardRef<DialogRef>((_, ref) => {
                   await currentWindow.setDecorations(e)
                   // macOS clears the Miniaturizable style bit when decorations are disabled; re-enable minimize.
                   await currentWindow.setMinimizable(true)
+                  if (OS === 'macos' && e) {
+                    // setDecorations rebuilds the NSWindow style mask from scratch, dropping the
+                    // full-size content view bit the overlay title bar set at window creation.
+                    await currentWindow.setTitleBarStyle('overlay')
+                  }
                 } catch (error) {
                   console.warn(
                     '[LayoutViewer] failed to apply system titlebar setting:',
