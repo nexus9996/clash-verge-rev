@@ -123,6 +123,7 @@
 - Linux：修复 deb/rpm 升级时服务被卸载、更新流程卡死的问题
 - 修复 Linux OpenRC 环境下服务安装失败
 - Linux：修复未安装 `gsettings` 时未开启系统代理也无法保存端口设置
+- Linux：修复托盘图标左键点击无响应，现打开主窗口
 
 </details>
 

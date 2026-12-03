@@ -1045,12 +1045,25 @@ fn on_tray_icon_event(_tray_icon: &TrayIcon, tray_event: TrayIconEvent) {
         return;
     }
 
+    // tray-icon's Linux (ksni) backend reports the activation on button release,
+    // while the macOS and Windows backends report the press; accepting both
+    // states would fire every click twice on those platforms.
+    let click_state = if cfg!(target_os = "linux") {
+        MouseButtonState::Up
+    } else {
+        MouseButtonState::Down
+    };
+
     if let TrayIconEvent::Click {
         button: MouseButton::Left,
-        button_state: MouseButtonState::Down,
+        button_state,
         ..
     } = tray_event
     {
+        if button_state != click_state {
+            return;
+        }
+
         #[allow(clippy::use_self)]
         if !Tray::global().should_handle_tray_click() {
             return;
