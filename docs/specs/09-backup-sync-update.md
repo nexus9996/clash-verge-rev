@@ -54,5 +54,5 @@ WebDAV 是**备份上传/下载**，不是双向同步。
 
 ## 4. 诊断与日志导出
 
-- `export_diagnostic_info`（系统信息插件）把平台、版本、网络接口、内核状态拼成文本写入剪贴板，用于 issue 反馈。
+- `export_diagnostic_info`（系统信息插件）把平台、版本、WebView 版本、网络接口、内核状态拼成文本写入剪贴板，用于 issue 反馈。
 - 应用日志与内核日志分别位于 `logs/` 与 `logs/sidecar/`（macOS 的 Service 日志在 `service-logs/`），见 [02](02-config-and-data.md)。

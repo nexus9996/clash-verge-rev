@@ -54,6 +54,7 @@
       "title": "Sistem Bilgisi",
       "fields": {
         "osInfo": "İşletim Sistemi Bilgisi",
+        "webviewVersion": "WebView Sürümü",
         "autoLaunch": "Otomatik Başlatma",
         "runningMode": "Çalışma Modu",
         "lastCheckUpdate": "Son Güncelleme Kontrolü",

@@ -54,6 +54,7 @@
       "title": "Systeminformationen",
       "fields": {
         "osInfo": "Betriebssysteminformationen",
+        "webviewVersion": "WebView-Version",
         "autoLaunch": "Beim Start automatisch starten",
         "runningMode": "Betriebsmodus",
         "lastCheckUpdate": "Letzte Aktualitätsprüfung",

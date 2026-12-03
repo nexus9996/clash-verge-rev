@@ -97,6 +97,7 @@ export const translationKeys = [
   'home.components.clashInfo.fields.rulesCount',
   'home.components.systemInfo.title',
   'home.components.systemInfo.fields.osInfo',
+  'home.components.systemInfo.fields.webviewVersion',
   'home.components.systemInfo.fields.autoLaunch',
   'home.components.systemInfo.fields.runningMode',
   'home.components.systemInfo.fields.lastCheckUpdate',

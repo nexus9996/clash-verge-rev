@@ -187,6 +187,7 @@ export interface TranslationResources {
             osInfo: string
             runningMode: string
             vergeVersion: string
+            webviewVersion: string
           }
           title: string
         }

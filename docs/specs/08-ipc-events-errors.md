@@ -15,7 +15,7 @@
 
 | 命令 | 说明 |
 | --- | --- |
-| `get_system_info` | 平台名与版本 |
+| `get_system_info` | 平台名、版本与 WebView 版本 |
 | `get_app_uptime` | 应用启动至今毫秒数 |
 | `export_diagnostic_info` | 诊断文本写入剪贴板 |
 

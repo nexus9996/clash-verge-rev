@@ -54,6 +54,7 @@
       "title": "Информация о системе",
       "fields": {
         "osInfo": "Версия ОС",
+        "webviewVersion": "Версия WebView",
         "autoLaunch": "Автозапуск",
         "runningMode": "Режим работы",
         "lastCheckUpdate": "Последняя проверка обновлений",

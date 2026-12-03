@@ -9,22 +9,34 @@ use crate::Platform;
 pub struct SystemInfo {
     pub system_name: String,
     pub system_version: String,
+    pub webview_version: String,
 }
 
-impl From<&Platform> for SystemInfo {
-    fn from(platform: &Platform) -> Self {
+impl SystemInfo {
+    fn new(platform: &Platform, webview_version: String) -> Self {
         Self {
             system_name: platform.sysinfo.system_name.clone(),
             system_version: platform.sysinfo.system_version.clone(),
+            webview_version,
         }
     }
 }
 
+/// The webview engine (WebView2, WebKit) explains rendering bugs and crash
+/// reports, so its version is reported with the rest of the system information.
+fn webview_version<R: Runtime>(app_handle: &AppHandle<R>) -> String {
+    app_handle.webview_version().unwrap_or_else(|_| "Unknown".into())
+}
+
 #[command]
 #[specta::specta]
-pub fn get_system_info(state: State<'_, RwLock<Platform>>) -> Result<SystemInfo, String> {
+pub fn get_system_info<R: Runtime>(
+    app_handle: AppHandle<R>,
+    state: State<'_, RwLock<Platform>>,
+) -> Result<SystemInfo, String> {
+    let webview = webview_version(&app_handle);
     let platform = state.inner().read();
-    Ok(SystemInfo::from(&*platform))
+    Ok(SystemInfo::new(&platform, webview))
 }
 
 /// 获取应用的运行时间（毫秒）
@@ -40,7 +52,10 @@ pub fn export_diagnostic_info<R: Runtime>(
     app_handle: AppHandle<R>,
     state: State<'_, RwLock<Platform>>,
 ) -> Result<(), String> {
+    let webview = webview_version(&app_handle);
     let info = state.inner().read().to_string();
     let clipboard = app_handle.clipboard();
-    clipboard.write_text(info).map_err(|error| error.to_string())
+    clipboard
+        .write_text(format!("{info}\nWebView Version: {webview}"))
+        .map_err(|error| error.to_string())
 }

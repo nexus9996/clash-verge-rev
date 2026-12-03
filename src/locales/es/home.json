@@ -54,6 +54,7 @@
       "title": "Información del sistema",
       "fields": {
         "osInfo": "Información del sistema operativo",
+        "webviewVersion": "Versión de WebView",
         "autoLaunch": "Inicio automático al arrancar el sistema",
         "runningMode": "Modo de ejecución",
         "lastCheckUpdate": "Última comprobación de actualizaciones",

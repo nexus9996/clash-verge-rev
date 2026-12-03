@@ -27,7 +27,7 @@ import { version as appVersion } from '@root/package.json'
 
 import { EnhancedCard } from './enhanced-card'
 
-const getOsInfo = async () => {
+const getSystemInfoCardData = async () => {
   const info = await getSystemInfo()
   const sysName = info.system_name
   let sysVersion = info.system_version
@@ -36,7 +36,10 @@ const getOsInfo = async () => {
     sysVersion = sysVersion.substring(sysName.length).trim()
   }
 
-  return `${sysName} ${sysVersion}`
+  return {
+    osInfo: `${sysName} ${sysVersion}`,
+    webviewVersion: info.webview_version,
+  }
 }
 
 export const SystemInfoCard = () => {
@@ -49,9 +52,9 @@ export const SystemInfoCard = () => {
 
   const { checkUpdate: triggerCheckUpdate, lastCheckUpdate } = useUpdate(true)
 
-  const { data: osInfo = '' } = useQuery({
+  const { data: systemInfo } = useQuery({
     queryKey: ['getSystemInfo'],
-    queryFn: getOsInfo,
+    queryFn: getSystemInfoCardData,
   })
 
   const lastCheckUpdateText = useMemo(
@@ -213,7 +216,16 @@ export const SystemInfoCard = () => {
             {t('home.components.systemInfo.fields.osInfo')}
           </Typography>
           <Typography variant="body2" sx={{ fontWeight: 'medium' }}>
-            {osInfo}
+            {systemInfo?.osInfo ?? ''}
+          </Typography>
+        </Stack>
+        <Divider />
+        <Stack direction="row" sx={{ justifyContent: 'space-between' }}>
+          <Typography variant="body2" color="text.secondary">
+            {t('home.components.systemInfo.fields.webviewVersion')}
+          </Typography>
+          <Typography variant="body2" sx={{ fontWeight: 'medium' }}>
+            {systemInfo?.webviewVersion ?? ''}
           </Typography>
         </Stack>
         <Divider />

@@ -1151,6 +1151,7 @@ export type SidecarFailureSnapshot = {
 export type SystemInfo = {
   system_name: string
   system_version: string
+  webview_version: string
 }
 
 export type SystemProxy = {
