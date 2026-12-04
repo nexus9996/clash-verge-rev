@@ -7,7 +7,7 @@ license = "GPL-3.0-only"
 [dependencies]
 anyhow = { workspace = true }
 clash-verge-logging = { workspace = true }
-granit-parser = "1.2.1"
+granit-parser = "2.2.0"
 log = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
