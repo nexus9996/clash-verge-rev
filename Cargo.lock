@@ -1131,10 +1131,14 @@ name = "clash-verge-config-render"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "clash-verge-logging",
+ "clash-verge-profile-script",
  "granit-parser",
+ "log",
  "serde",
  "serde_json",
  "serde_yaml_ng",
+ "tokio",
  "tracing",
  "tristr",
 ]

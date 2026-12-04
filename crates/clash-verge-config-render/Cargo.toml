@@ -6,7 +6,9 @@ license = "GPL-3.0-only"
 
 [dependencies]
 anyhow = { workspace = true }
+clash-verge-logging = { workspace = true }
 granit-parser = "1.2.1"
+log = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 serde_yaml_ng = { workspace = true }
@@ -14,7 +16,9 @@ tracing = { workspace = true }
 tristr = { workspace = true }
 
 [dev-dependencies]
+clash-verge-profile-script = { workspace = true }
 serde_yaml_ng = { workspace = true }
+tokio = { workspace = true, features = ["macros", "rt"] }
 
 [lints]
 workspace = true

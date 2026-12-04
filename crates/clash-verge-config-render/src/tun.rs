@@ -1,5 +1,23 @@
 use serde_yaml_ng::{Mapping, Value};
 
+/// Default MTU applied to the tun device when the profile does not set one.
+pub const DEFAULT_MTU: u16 = 1500;
+
+/// Tun dialog fields saved by the app; `enable` belongs to the verge switch.
+pub const GUI_KEYS: &[&str] = &[
+    "stack",
+    "device",
+    "auto-route",
+    "route-exclude-address",
+    #[cfg(target_os = "linux")]
+    "auto-redirect",
+    "auto-detect-interface",
+    "dns-hijack",
+    "dns-mode",
+    "strict-route",
+    "mtu",
+];
+
 macro_rules! revise {
     ($map: expr, $key: expr, $val: expr) => {
         let ret_key = Value::String($key.into());
