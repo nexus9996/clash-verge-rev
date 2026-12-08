@@ -20,7 +20,20 @@ struct RefreshSource {
     option: Option<PrfOption>,
 }
 
-async fn should_update_profile(uid: &str, ignore_auto_update: bool) -> Result<Option<RefreshSource>> {
+/// Why a profile update runs; a manual refresh ignores the auto-update gate.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UpdateTrigger {
+    Manual,
+    Automatic,
+}
+
+impl UpdateTrigger {
+    pub(crate) const fn is_manual(self) -> bool {
+        matches!(self, Self::Manual)
+    }
+}
+
+async fn should_update_profile(uid: &str, trigger: UpdateTrigger) -> Result<Option<RefreshSource>> {
     let profiles = Config::profiles().await;
     let _guard = profile_storage::read().await?;
     let profiles = profiles.latest_arc();
@@ -33,7 +46,7 @@ async fn should_update_profile(uid: &str, ignore_auto_update: bool) -> Result<Op
     } else if item.url.is_none() {
         logging!(warn, Type::Config, "[订阅更新] 缺少URL，无法更新");
         bail!("failed to get the profile item url");
-    } else if !ignore_auto_update && !item.option.as_ref().and_then(|o| o.allow_auto_update).unwrap_or(true) {
+    } else if !trigger.is_manual() && !item.option.as_ref().and_then(|o| o.allow_auto_update).unwrap_or(true) {
         logging!(info, Type::Config, "[订阅更新] 禁止自动更新，跳过更新");
         Ok(None)
     } else {
@@ -60,7 +73,7 @@ async fn perform_profile_update(
     uid: &str,
     source: &RefreshSource,
     option: Option<&PrfOption>,
-    is_manual_trigger: bool,
+    trigger: UpdateTrigger,
 ) -> Result<()> {
     let url = source.url.as_str();
     let merged_opt = PrfOption::merge(source.option.as_ref(), option);
@@ -147,7 +160,7 @@ async fn perform_profile_update(
     };
 
     let last_err = mask_err(&last_err.to_string());
-    if is_manual_trigger {
+    if trigger.is_manual() {
         handle::Handle::notice(
             NoticeStatus::UpdateFailedEvenWithClash,
             format!("{profile_name} - {last_err}"),
@@ -156,26 +169,29 @@ async fn perform_profile_update(
     bail!(last_err)
 }
 
-#[tracing::instrument(skip_all, level = "info", fields(uid = %uid, manual = is_manual_trigger))]
-pub async fn update_profile(uid: &str, option: Option<&PrfOption>, is_manual_trigger: bool) -> Result<()> {
-    let url_opt = should_update_profile(uid, is_manual_trigger).await?;
+#[tracing::instrument(skip_all, level = "info", fields(uid = %uid, manual = trigger.is_manual()))]
+pub async fn update_profile(uid: &str, option: Option<&PrfOption>, trigger: UpdateTrigger) -> Result<()> {
+    let url_opt = should_update_profile(uid, trigger).await?;
 
     let profile_persisted = match url_opt {
         Some(source) => {
-            perform_profile_update(uid, &source, option, is_manual_trigger).await?;
+            perform_profile_update(uid, &source, option, trigger).await?;
             true
         }
         None => false,
     };
     let profiles = Config::profiles().await;
     let is_current = profiles.latest_arc().current.as_deref() == Some(uid);
-    let should_refresh = is_current || (!profile_persisted && is_manual_trigger);
+    let should_refresh = is_current || (!profile_persisted && trigger.is_manual());
 
     if should_refresh {
         logging!(debug, Type::Config, "[订阅更新] 更新内核配置");
-        match CoreManager::global().update_config_with_force(is_manual_trigger).await {
+        match CoreManager::global()
+            .update_config_with_force(trigger.is_manual())
+            .await
+        {
             Ok(outcome) if outcome.is_valid() => announce(Refresh::Clash),
-            Ok(outcome @ (ValidationOutcome::Skipped { .. } | ValidationOutcome::Busy)) if !is_manual_trigger => {
+            Ok(outcome @ (ValidationOutcome::Skipped { .. } | ValidationOutcome::Busy)) if !trigger.is_manual() => {
                 logging!(info, Type::Config, "[订阅更新] 本次配置刷新已跳过: {}", outcome);
             }
             result => {

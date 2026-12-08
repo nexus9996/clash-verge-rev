@@ -334,7 +334,7 @@ impl Timer {
 
         run_timer_profile_update_transition(
             || Self::emit_update_event(uid, true),
-            || feat::update_profile(uid, None, false),
+            || feat::update_profile(uid, None, feat::UpdateTrigger::Automatic),
             |result| match result {
                 Ok(Ok(_)) => {
                     logging!(debug, Type::Timer, "timer task completed for uid: {}", uid);
