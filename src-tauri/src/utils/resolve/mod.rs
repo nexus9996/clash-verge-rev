@@ -239,7 +239,7 @@ async fn init_core_manager() -> bool {
 }
 
 async fn refresh_tray_menu() {
-    logging_error!(Type::Setup, Tray::global().update_part().await);
+    logging_error!(Type::Setup, Tray::global().update_part(true).await);
 }
 
 #[tracing::instrument(name = "window_init", skip_all, level = "info")]

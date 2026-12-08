@@ -558,14 +558,14 @@ impl Tray {
         Ok(())
     }
 
-    pub async fn update_part(&self) -> Result<()> {
+    pub async fn update_part(&self, include_proxy_groups: bool) -> Result<()> {
         if handle::Handle::global().is_exiting() {
             logging!(debug, Type::Tray, "应用正在退出，跳过托盘局部更新");
             return Ok(());
         }
         let verge = Config::verge().await.data_arc();
         let app_handle = handle::Handle::app_handle();
-        self.update_menu_internal(app_handle, false).await?;
+        self.update_menu_internal(app_handle, include_proxy_groups).await?;
         self.update_health_task(verge.enable_tray_health_icon.unwrap_or(false));
         self.update_icon(&verge).await?;
         #[cfg(target_os = "macos")]
@@ -687,7 +687,6 @@ fn create_subcreate_proxy_menu_item(
 ) -> (Vec<Submenu<DynRuntime>>, Vec<ProxyGroupItems>) {
     let mut submenus: Vec<(String, usize, Submenu<DynRuntime>, Vec<ProxyNodeItem>)> = Vec::new();
 
-    // TODO: 应用启动时，内核还未启动完全，无法获取代理节点信息
     for (group_name, group_data) in proxy_nodes_data.proxies.iter() {
         let should_show = match proxy_mode {
             "global" => group_name == "GLOBAL",
