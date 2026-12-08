@@ -225,3 +225,60 @@ fn value_module_reexports() {
     let converted = clash_verge_yaml::value::to_value(7u8).unwrap();
     assert_eq!(converted.as_u64(), Some(7));
 }
+
+#[test]
+fn number_predicates_match_bounds() {
+    assert!(Number::from(1).is_i64());
+    assert!(!Number::PosInt(u64::MAX).is_i64());
+    assert!(Number::NegInt(i64::MIN).is_i64());
+
+    assert!(Number::Float(f64::NAN).is_nan());
+    assert!(!Number::Float(f64::NAN).is_finite());
+    assert!(Number::Float(f64::INFINITY).is_infinite());
+    assert!(Number::PosInt(1).is_finite());
+}
+
+#[test]
+fn value_collects_into_sequence() {
+    let numbers: Value = [1_u8, 2].into_iter().collect();
+    assert_eq!(numbers, Value::Sequence(vec![Value::from(1), Value::from(2)]));
+
+    let values: Value = vec![Value::from("a")].into_iter().collect();
+    assert_eq!(values, Value::Sequence(vec![Value::String("a".into())]));
+}
+
+#[test]
+fn value_serializer_path_is_available() {
+    use serde::Serialize as _;
+
+    let value = 7_u8.serialize(clash_verge_yaml::value::Serializer).unwrap();
+    assert_eq!(value.as_u64(), Some(7));
+}
+
+#[test]
+fn reader_and_writer_entry_points() {
+    use std::collections::BTreeMap;
+
+    let mapping: BTreeMap<String, u64> = clash_verge_yaml::from_reader(b"a: 1\n".as_slice()).unwrap();
+    assert_eq!(mapping.get("a"), Some(&1));
+
+    let mut buffer = Vec::new();
+    clash_verge_yaml::to_writer(&mut buffer, &mapping).unwrap();
+    let reparsed: BTreeMap<String, u64> = clash_verge_yaml::from_str(std::str::from_utf8(&buffer).unwrap()).unwrap();
+    assert_eq!(reparsed, mapping);
+
+    struct Failing;
+    impl std::io::Write for Failing {
+        fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+            Err(std::io::Error::other("boom"))
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    let error = clash_verge_yaml::to_writer(Failing, &mapping).unwrap_err();
+    assert!(matches!(error, clash_verge_yaml::Error::Io(_)));
+    assert!(error.location().is_none());
+}

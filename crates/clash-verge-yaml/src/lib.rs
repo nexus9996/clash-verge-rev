@@ -16,6 +16,8 @@ pub mod value;
 mod value_de;
 mod value_ser;
 
+use std::io::{Read, Write};
+
 pub use error::{Error, Location, MergeError};
 pub use index::{Index, MappingIndex};
 pub use tagged::{Tag, TaggedValue};
@@ -57,12 +59,48 @@ where
     serde_saphyr::from_slice_with_options(input, options()).map_err(Error::Deserialize)
 }
 
+/// Deserializes one YAML document from a reader.
+///
+/// # Errors
+///
+/// Returns [`Error::Io`] when the reader fails and a deserialization error
+/// when the document is invalid.
+pub fn from_reader<R, T>(reader: R) -> Result<T, Error>
+where
+    R: Read,
+    T: serde::de::DeserializeOwned,
+{
+    let mut reader = reader;
+    let mut document = String::new();
+    reader.read_to_string(&mut document)?;
+    from_str(&document)
+}
+
+/// Serializes a value as a YAML document into a writer.
+///
+/// # Errors
+///
+/// Returns [`Error::Io`] when the writer fails and a serialization error when
+/// the value cannot be emitted.
+pub fn to_writer<W, T>(writer: W, value: &T) -> Result<(), Error>
+where
+    W: Write,
+    T: ?Sized + serde::Serialize,
+{
+    let mut writer = writer;
+    let document = to_string(value)?;
+    writer.write_all(document.as_bytes())?;
+    Ok(())
+}
+
 /// Serializes a value as a YAML document.
 pub fn to_string<T>(value: &T) -> Result<String, Error>
 where
-    T: serde::Serialize,
+    T: ?Sized + serde::Serialize,
 {
-    serde_saphyr::to_string(value).map_err(Error::Serialize)
+    let mut document = String::new();
+    serde_saphyr::to_fmt_writer(&mut document, &value).map_err(Error::Serialize)?;
+    Ok(document)
 }
 
 /// Deserializes a typed value from a [`Value`] tree.

@@ -6,13 +6,14 @@ pub use crate::tagged::{Tag, TaggedValue};
 use crate::{Error, MergeError};
 use indexmap::IndexMap;
 use serde::de::{MapAccess, SeqAccess, Visitor};
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde::{Deserialize, Deserializer, Serialize, Serializer as SerdeSerializer};
 use std::cmp::Ordering;
 use std::collections::hash_map::DefaultHasher;
 use std::fmt;
 use std::hash::{Hash, Hasher};
 
 pub use crate::Sequence;
+pub use crate::value_ser::ValueSerializer as Serializer;
 pub use crate::{from_value, to_value};
 
 /// Numeric scalar.
@@ -63,12 +64,34 @@ impl Number {
 
     #[must_use]
     pub const fn is_i64(self) -> bool {
-        matches!(self, Self::PosInt(_) | Self::NegInt(_))
+        match self {
+            Self::PosInt(value) => value <= i64::MAX as u64,
+            Self::NegInt(_) => true,
+            Self::Float(_) => false,
+        }
     }
 
     #[must_use]
     pub const fn is_f64(self) -> bool {
         matches!(self, Self::Float(_))
+    }
+
+    #[must_use]
+    pub const fn is_nan(self) -> bool {
+        matches!(self, Self::Float(value) if value.is_nan())
+    }
+
+    #[must_use]
+    pub const fn is_infinite(self) -> bool {
+        matches!(self, Self::Float(value) if value.is_infinite())
+    }
+
+    #[must_use]
+    pub const fn is_finite(self) -> bool {
+        match self {
+            Self::PosInt(_) | Self::NegInt(_) => true,
+            Self::Float(value) => value.is_finite(),
+        }
     }
 
     pub(crate) fn total_cmp(self, other: Self) -> Ordering {
@@ -154,7 +177,7 @@ impl fmt::Display for Number {
 }
 
 impl Serialize for Number {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn serialize<S: SerdeSerializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         match self {
             Self::PosInt(value) => serializer.serialize_u64(*value),
             Self::NegInt(value) => serializer.serialize_i64(*value),
@@ -532,7 +555,7 @@ impl<I: Index> std::ops::IndexMut<I> for Value {
 }
 
 impl Serialize for Value {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn serialize<S: SerdeSerializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         match self {
             Self::Null => serializer.serialize_unit(),
             Self::Bool(value) => serializer.serialize_bool(*value),
@@ -754,9 +777,9 @@ impl<T: Into<Self>> From<Option<T>> for Value {
     }
 }
 
-impl FromIterator<Self> for Value {
-    fn from_iter<T: IntoIterator<Item = Self>>(iter: T) -> Self {
-        Self::Sequence(iter.into_iter().collect())
+impl<T: Into<Self>> FromIterator<T> for Value {
+    fn from_iter<I: IntoIterator<Item = T>>(iter: I) -> Self {
+        Self::Sequence(iter.into_iter().map(Into::into).collect())
     }
 }
 
@@ -966,7 +989,7 @@ impl Hash for Mapping {
 }
 
 impl Serialize for Mapping {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn serialize<S: SerdeSerializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         use serde::ser::SerializeMap as _;
 
         let mut map = serializer.serialize_map(Some(self.0.len()))?;

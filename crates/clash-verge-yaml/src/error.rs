@@ -10,6 +10,7 @@ pub enum Error {
     Serialize(serde_saphyr::SerializeError),
     Merge(MergeError),
     Message(String),
+    Io(std::io::Error),
 }
 
 /// Source position, mirroring `serde_yaml_ng::Location`.
@@ -54,7 +55,7 @@ impl Error {
     pub fn location(&self) -> Option<Location> {
         match self {
             Self::Deserialize(error) => error.location().map(Location::from_saphyr),
-            Self::Serialize(_) | Self::Merge(_) | Self::Message(_) => None,
+            Self::Serialize(_) | Self::Merge(_) | Self::Message(_) | Self::Io(_) => None,
         }
     }
 }
@@ -88,6 +89,7 @@ impl fmt::Display for Error {
             Self::Serialize(error) => write!(formatter, "{error}"),
             Self::Merge(error) => write!(formatter, "{error}"),
             Self::Message(message) => formatter.write_str(message),
+            Self::Io(error) => write!(formatter, "io error: {error}"),
         }
     }
 }
@@ -98,7 +100,14 @@ impl StdError for Error {
             Self::Deserialize(error) => Some(error),
             Self::Serialize(error) => Some(error),
             Self::Merge(_) | Self::Message(_) => None,
+            Self::Io(error) => Some(error),
         }
+    }
+}
+
+impl From<std::io::Error> for Error {
+    fn from(error: std::io::Error) -> Self {
+        Self::Io(error)
     }
 }
 
