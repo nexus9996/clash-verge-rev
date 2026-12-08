@@ -56,8 +56,13 @@ pub async fn collect_runtime_bundle(config_file: &Path, core_path: &Path) -> Res
         serde_yaml_ng::from_str(&yaml).with_context(|| format!("failed to parse runtime config {config_file:?}"))?;
     let config_root = config_file
         .parent()
-        .ok_or_else(|| anyhow::anyhow!("runtime config has no parent directory"))?;
-    runtime_bundle_from_parts(config, config_root, core_path, Some(&yaml))
+        .ok_or_else(|| anyhow::anyhow!("runtime config has no parent directory"))?
+        .to_path_buf();
+    let core_path = core_path.to_path_buf();
+    // Resolution canonicalizes provider paths and stats assets; keep that off the async runtime.
+    tokio::task::spawn_blocking(move || runtime_bundle_from_parts(config, &config_root, &core_path, Some(&yaml)))
+        .await
+        .context("runtime bundle task failed")?
 }
 
 /// Builds the same bundle from the already generated mapping, skipping the file read and parse.
