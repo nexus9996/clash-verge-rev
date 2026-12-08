@@ -64,7 +64,15 @@ pub async fn get_runtime_yaml() -> CmdResult<std::string::String> {
 #[tauri::command]
 #[specta::specta]
 pub async fn get_runtime_logs() -> CmdResult<RuntimeLogs> {
-    Ok(RuntimeLogs(Config::runtime().await.latest_arc().chain_logs.clone()))
+    Ok(RuntimeLogs(
+        Config::runtime()
+            .await
+            .latest_arc()
+            .chain_logs
+            .clone()
+            .into_iter()
+            .collect(),
+    ))
 }
 
 #[derive(serde::Serialize, specta::Type)]

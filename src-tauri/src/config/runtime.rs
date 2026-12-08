@@ -1,8 +1,6 @@
 use clash_verge_yaml::{Mapping, Value};
-use std::{
-    collections::{HashMap, HashSet},
-    sync::Arc,
-};
+use rustc_hash::FxHashMap;
+use std::{collections::HashSet, sync::Arc};
 
 use crate::enhance::field::use_keys;
 
@@ -14,8 +12,7 @@ pub struct IRuntime {
     pub(crate) dns_override: Option<super::dns::DnsOverrideState>,
     // Keys seen in the profile pipeline, including merge and script output.
     pub exists_keys: HashSet<String>,
-    // TODO 或许可以用 FixMap 来存储以提升效率
-    pub chain_logs: HashMap<String, Vec<(String, String)>>,
+    pub chain_logs: FxHashMap<String, Vec<(String, String)>>,
     /// Last serialization of `config`, invalidated by every config mutation.
     pub(crate) yaml: Option<Arc<str>>,
     pub(crate) revision: u64,

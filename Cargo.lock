@@ -1071,6 +1071,7 @@ dependencies = [
  "reqwest",
  "rfd 0.18.0",
  "runas",
+ "rustc-hash",
  "rustls",
  "serde",
  "serde_json",
