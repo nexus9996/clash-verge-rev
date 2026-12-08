@@ -2,6 +2,8 @@
 //! documents into the same tree, including scalar kinds and mapping order.
 
 #![allow(clippy::panic, reason = "parity assertions fail by panicking")]
+#![allow(clippy::expect_used, reason = "parity fixtures use expect")]
+#![allow(clippy::unwrap_used, reason = "parity fixtures use unwrap")]
 
 use std::path::{Path, PathBuf};
 

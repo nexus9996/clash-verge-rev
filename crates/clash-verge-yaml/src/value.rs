@@ -428,31 +428,8 @@ impl Value {
             match node {
                 Self::Mapping(mapping) => {
                     match mapping.remove("<<") {
-                        Some(Self::Mapping(merge)) => {
-                            for (key, value) in merge {
-                                mapping.entry(key).or_insert(value);
-                            }
-                        }
-                        Some(Self::Sequence(sequence)) => {
-                            for value in sequence {
-                                match value {
-                                    Self::Mapping(merge) => {
-                                        for (key, value) in merge {
-                                            mapping.entry(key).or_insert(value);
-                                        }
-                                    }
-                                    Self::Sequence(_) => {
-                                        return Err(Error::Merge(MergeError::SequenceInMergeElement));
-                                    }
-                                    Self::Tagged(_) => {
-                                        return Err(Error::Merge(MergeError::TaggedInMerge));
-                                    }
-                                    _ => {
-                                        return Err(Error::Merge(MergeError::ScalarInMergeElement));
-                                    }
-                                }
-                            }
-                        }
+                        Some(Self::Mapping(merge)) => Self::merge_mapping(mapping, merge),
+                        Some(Self::Sequence(sequence)) => Self::merge_sequence(mapping, sequence)?,
                         None => {}
                         Some(Self::Tagged(_)) => {
                             return Err(Error::Merge(MergeError::TaggedInMerge));
@@ -464,6 +441,24 @@ impl Value {
                 Self::Sequence(sequence) => stack.extend(sequence),
                 Self::Tagged(tagged) => stack.push(&mut tagged.value),
                 _ => {}
+            }
+        }
+        Ok(())
+    }
+
+    fn merge_mapping(mapping: &mut Mapping, merge: Mapping) {
+        for (key, value) in merge {
+            mapping.entry(key).or_insert(value);
+        }
+    }
+
+    fn merge_sequence(mapping: &mut Mapping, sequence: Vec<Self>) -> Result<(), Error> {
+        for value in sequence {
+            match value {
+                Self::Mapping(merge) => Self::merge_mapping(mapping, merge),
+                Self::Sequence(_) => return Err(Error::Merge(MergeError::SequenceInMergeElement)),
+                Self::Tagged(_) => return Err(Error::Merge(MergeError::TaggedInMerge)),
+                _ => return Err(Error::Merge(MergeError::ScalarInMergeElement)),
             }
         }
         Ok(())
@@ -929,6 +924,7 @@ impl<'a> IntoIterator for &'a mut Mapping {
 }
 
 #[cfg(test)]
+#[allow(clippy::expect_used, reason = "tests assert by panicking")]
 mod tests {
     use super::{Mapping, Number, Value};
     use crate::{from_str, to_string, to_value};
