@@ -62,6 +62,23 @@ where
     serde_saphyr::to_string(value).map_err(Error::Serialize)
 }
 
+/// Deserializes a typed value from a [`Value`] tree.
+///
+/// The tree is emitted and re-parsed, so scalar and tag resolution share one
+/// implementation; this is a cold path.
+///
+/// # Errors
+///
+/// Returns an error when the tree cannot be emitted or the target type
+/// rejects the document.
+pub fn from_value<T>(value: Value) -> Result<T, Error>
+where
+    T: for<'de> serde::Deserialize<'de>,
+{
+    let document = to_string(&value)?;
+    from_str(&document)
+}
+
 /// Converts a serializable value into the [`Value`] tree.
 ///
 /// The round trip through the emitter keeps one implementation of the scalar

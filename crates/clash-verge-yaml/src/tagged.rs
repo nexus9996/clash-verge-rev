@@ -9,6 +9,7 @@
 use crate::Value;
 use serde::ser::SerializeTupleStruct as _;
 use serde::ser::{Serialize, Serializer};
+use serde::{Deserialize, Deserializer};
 use std::cmp::Ordering;
 use std::fmt;
 use std::hash::{Hash, Hasher};
@@ -102,6 +103,15 @@ pub struct TaggedValue {
     pub tag: Tag,
     /// The tagged value.
     pub value: Value,
+}
+
+impl<'de> Deserialize<'de> for TaggedValue {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        match Value::deserialize(deserializer)? {
+            Value::Tagged(tagged) => Ok(*tagged),
+            _ => Err(serde::de::Error::custom("expected a tagged YAML value")),
+        }
+    }
 }
 
 impl Serialize for TaggedValue {
