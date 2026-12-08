@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   parseAutobuildVersion,
   selectNewestPrerelease,
+  selectReleaseAssets,
 } from '../scripts/updater.mjs'
 
 const release = (
@@ -106,5 +107,37 @@ describe('parseAutobuildVersion', () => {
         { name: 'checksums_a1b2c3d4' },
       ]),
     ).toBe('2.9.0-a.1')
+  })
+
+  it('keeps the build metadata an autobuild tag puts in the version', () => {
+    expect(
+      parseAutobuildVersion([
+        { name: 'latest.json' },
+        { name: 'Clash.Verge_2.6.0+autobuild.1208.6fcbad2_x64-setup.exe' },
+      ]),
+    ).toBe('2.6.0+autobuild.1208.6fcbad2')
+  })
+})
+
+describe('selectReleaseAssets', () => {
+  it('drops assets left over from an older build', () => {
+    const names = selectReleaseAssets(
+      [
+        { name: 'Clash.Verge_2.6.0+autobuild.1208.abc_x64-setup.exe' },
+        { name: 'Clash.Verge_2.5.9+autobuild.1026.old_amd64.deb' },
+        { name: 'latest.json' },
+      ],
+      '2.6.0+autobuild.1208.abc',
+    ).map((asset) => asset.name)
+
+    expect(names).toEqual([
+      'Clash.Verge_2.6.0+autobuild.1208.abc_x64-setup.exe',
+    ])
+  })
+
+  it('returns every asset when the version is unknown', () => {
+    const assets = [{ name: 'a_1.0.0_x' }, { name: 'b_2.0.0_y' }]
+    expect(selectReleaseAssets(assets, null)).toEqual(assets)
+    expect(selectReleaseAssets(undefined, null)).toEqual([])
   })
 })

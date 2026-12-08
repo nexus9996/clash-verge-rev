@@ -19,12 +19,24 @@ const AUTOBUILD_TAG = 'autobuild'
  */
 export const parseAutobuildVersion = (assets) => {
   for (const asset of assets ?? []) {
-    const match = /_(\d+\.\d+\.\d+(?:-[0-9A-Za-z][0-9A-Za-z.-]*)?)_/.exec(
-      asset?.name ?? '',
-    )
+    const match =
+      /_(\d+\.\d+\.\d+(?:-[0-9A-Za-z][0-9A-Za-z.-]*)?(?:\+[0-9A-Za-z][0-9A-Za-z.-]*)?)_/.exec(
+        asset?.name ?? '',
+      )
     if (match) return match[1]
   }
   return null
+}
+
+/**
+ * Keeps only the assets built for `version`, so a release that still carries
+ * artifacts from an earlier build never leaks an old signature into the
+ * manifest. An unknown version leaves every asset in place.
+ */
+export const selectReleaseAssets = (assets, version) => {
+  const all = assets ?? []
+  if (!version) return all
+  return all.filter((asset) => (asset?.name ?? '').includes(`_${version}_`))
 }
 
 // Tags that the updater can publish to the alpha channel: the updater parses
@@ -260,7 +272,12 @@ async function processRelease(github, options, tag, isAlpha, source) {
       },
     }
 
-    const promises = release.assets.map(async (asset) => {
+    const assets = selectReleaseAssets(
+      release.assets,
+      source?.release ? tag.name : null,
+    )
+
+    const promises = assets.map(async (asset) => {
       const { name, browser_download_url } = asset
 
       if (name.endsWith('x64-setup.exe')) {
