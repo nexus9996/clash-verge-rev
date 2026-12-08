@@ -14,7 +14,7 @@ pub async fn get_verge_config() -> CmdResult<SharedDraft<IVerge>> {
 #[specta::specta]
 pub async fn patch_verge_config(payload: IVerge) -> CmdResult {
     let operation = system_proxy_operation(&payload);
-    feat::patch_verge(&payload, false, operation)
+    feat::patch_verge(&payload, feat::ConfigPersist::Save, operation)
         .await
         .map_err(|error| proxy_aware_error(&error).asking_for(operation))
 }

@@ -34,7 +34,7 @@ pub async fn toggle_system_proxy() -> Option<bool> {
             enable_system_proxy: Some(requested),
             ..IVerge::default()
         },
-        false,
+        super::ConfigPersist::Save,
         Some(toggle_operation(requested)),
     )
     .await;
@@ -74,7 +74,11 @@ pub async fn toggle_tun_mode(not_save_file: Option<bool>) -> bool {
             enable_tun_mode: Some(enable),
             ..IVerge::default()
         },
-        not_save_file.unwrap_or(false),
+        if not_save_file.unwrap_or(false) {
+            super::ConfigPersist::Skip
+        } else {
+            super::ConfigPersist::Save
+        },
         None,
     )
     .await

@@ -638,10 +638,20 @@ fn install_service() -> Result<()> {
             path,
         });
     }
-    invoke_service_install(&cores, false)
+    invoke_service_install(&cores, ServiceInstallScope::Full)
 }
 
-fn invoke_service_install(cores: &[clash_verge_service_ipc::management::CoreSource], core_only: bool) -> Result<()> {
+/// Whether the installer should replace the service registration or only publish approved cores.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ServiceInstallScope {
+    Full,
+    CoresOnly,
+}
+
+fn invoke_service_install(
+    cores: &[clash_verge_service_ipc::management::CoreSource],
+    scope: ServiceInstallScope,
+) -> Result<()> {
     let name = format!("clash-verge-service-install{}", std::env::consts::EXE_SUFFIX);
     #[cfg(target_os = "linux")]
     let installer = tauri::utils::platform::current_exe()?.with_file_name(&name);
@@ -654,7 +664,7 @@ fn invoke_service_install(cores: &[clash_verge_service_ipc::management::CoreSour
     clash_verge_service_ipc::management::install(
         &installer,
         cores,
-        core_only,
+        scope == ServiceInstallScope::CoresOnly,
         gid,
         &clash_verge_i18n::t!("service.adminInstallPrompt"),
     )
@@ -693,7 +703,7 @@ pub fn stage_approved_core(core_path: &Path) -> Result<()> {
                     .into_owned(),
                 path: core_path.to_path_buf(),
             }],
-            true,
+            ServiceInstallScope::CoresOnly,
         )
     })
 }

@@ -25,6 +25,13 @@ pub enum WindowState {
     NotExist,
 }
 
+/// Whether a call should build the main window or leave it closed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WindowCreation {
+    Create,
+    Skip,
+}
+
 const WINDOW_OPERATION_DEBOUNCE_MS: u64 = 625;
 static WINDOW_OPERATION_LIMITER: LazyLock<Limiter> = LazyLock::new(|| {
     Limiter::new(
@@ -94,7 +101,7 @@ impl WindowManager {
         match current_state {
             WindowState::NotExist => {
                 logging!(debug, Type::Window, "窗口不存在，创建新窗口");
-                if Self::create_window(true).await {
+                if Self::create_window(WindowCreation::Create).await {
                     logging!(debug, Type::Window, "窗口创建成功");
                     tokio::time::sleep(std::time::Duration::from_millis(50)).await;
                     WindowOperationResult::Created
@@ -140,7 +147,7 @@ impl WindowManager {
 
     async fn handle_not_exist_toggle() -> WindowOperationResult {
         logging!(debug, Type::Window, "窗口不存在，将创建新窗口");
-        if Self::create_window(true).await {
+        if Self::create_window(WindowCreation::Create).await {
             WindowOperationResult::Created
         } else {
             WindowOperationResult::Failed
@@ -246,11 +253,11 @@ impl WindowManager {
     }
 
     /// Keep new windows hidden until the frontend overlay renders, avoiding a theme flash.
-    pub fn create_window(should_create: bool) -> Pin<Box<dyn Future<Output = bool> + Send>> {
+    pub fn create_window(creation: WindowCreation) -> Pin<Box<dyn Future<Output = bool> + Send>> {
         Box::pin(async move {
-            logging!(debug, Type::Window, "开始创建主窗口, should_create={}", should_create);
+            logging!(debug, Type::Window, "开始创建主窗口, creation={creation:?}");
 
-            if !should_create {
+            if creation == WindowCreation::Skip {
                 return false;
             }
 

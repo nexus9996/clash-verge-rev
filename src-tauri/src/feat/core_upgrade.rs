@@ -48,6 +48,19 @@ const MAX_UNPACKED_CORE_BYTES: u64 = 256 * 1024 * 1024;
 /// User data root for the staging and rollback copies of a core the app cannot write in place.
 const CORE_STAGING_DIR: &str = "core-upgrade";
 
+/// Whether an upgrade runs even when the installed core already matches the latest release.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UpgradeMode {
+    Force,
+    OnlyIfNewer,
+}
+
+impl UpgradeMode {
+    const fn is_forced(self) -> bool {
+        matches!(self, Self::Force)
+    }
+}
+
 /// Fails instead of writing past `limit`, so a decompression bomb cannot fill the disk.
 struct BoundedWriter<W> {
     inner: W,
@@ -338,7 +351,7 @@ async fn download_package_from_any_proxy(
     Err(last_error.unwrap_or_else(|| anyhow!("failed to download {url}")))
 }
 
-pub async fn upgrade_core(force: bool) -> Result<CoreUpgradeReport> {
+pub async fn upgrade_core(mode: UpgradeMode) -> Result<CoreUpgradeReport> {
     let _serialized = UPGRADE_LOCK.lock().await;
     let core = Config::verge().await.latest_arc().get_valid_clash_core();
     tracing::Span::current().record("core", tracing::field::display(&core));
@@ -357,7 +370,7 @@ pub async fn upgrade_core(force: bool) -> Result<CoreUpgradeReport> {
     span.record("to", tracing::field::display(&latest));
     logging!(debug, Type::Core, "core upgrade: latest version resolved via {proxy:?}");
 
-    if !force && installed == latest {
+    if !mode.is_forced() && installed == latest {
         return Ok(CoreUpgradeReport { upgraded: false });
     }
 

@@ -155,7 +155,7 @@ async fn finalize_restored_verge_config(
     drop(config_write);
 
     // Run configuration side effects without rewriting the already-restored file.
-    if let Err(err) = super::patch_verge(&restored, true, None).await {
+    if let Err(err) = super::patch_verge(&restored, super::ConfigPersist::Skip, None).await {
         logging!(error, Type::Backup, "Failed to apply restored verge config: {err:#}");
         // Propagate unknown proxy state; ordinary side-effect failures stay logged.
         if SystemProxyStateUnknown::is_in(&err) {

@@ -15,7 +15,10 @@ use crate::{
     core::{auto_backup, lightweight::auto_lightweight_boot},
     feat,
     process::AsyncHandler,
-    utils::{init, server, window_manager::WindowManager},
+    utils::{
+        init, server,
+        window_manager::{WindowCreation, WindowManager},
+    },
 };
 use clash_verge_logging::{Type, logging, logging_error};
 
@@ -242,7 +245,12 @@ async fn refresh_tray_menu() {
 #[tracing::instrument(name = "window_init", skip_all, level = "info")]
 async fn init_window() {
     let is_silent_start = Config::verge().await.data_arc().enable_silent_start.unwrap_or(false);
-    WindowManager::create_window(!is_silent_start).await;
+    WindowManager::create_window(if is_silent_start {
+        WindowCreation::Skip
+    } else {
+        WindowCreation::Create
+    })
+    .await;
 }
 
 #[cfg(target_os = "macos")]

@@ -16,10 +16,23 @@ const PATCH_QUEUE_CAPACITY: usize = 64;
 /// Collect a short burst before applying so adjacent compatible patches share one transaction.
 const PATCH_COALESCE_WINDOW: Duration = Duration::from_millis(5);
 
+/// Whether a Verge patch is written to disk or only applied to the live configuration.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConfigPersist {
+    Save,
+    Skip,
+}
+
+impl ConfigPersist {
+    const fn is_persistent(self) -> bool {
+        matches!(self, Self::Save)
+    }
+}
+
 enum QueuedPatch {
     Verge {
         patch: Box<IVerge>,
-        persist: bool,
+        persist: ConfigPersist,
         /// System-proxy failures carry structured classification, so those patches stay alone.
         system_proxy: bool,
         /// The user request this patch answers; scoped over the queue worker's apply.
@@ -30,7 +43,7 @@ enum QueuedPatch {
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum MergeKey {
-    Verge { persist: bool },
+    Verge { persist: ConfigPersist },
     Clash,
 }
 
@@ -218,13 +231,13 @@ pub async fn patch_clash(patch: &Mapping) -> Result<()> {
     enqueue(QueuedPatch::Clash(patch.clone())).await
 }
 
-pub async fn patch_verge(patch: &IVerge, not_save_file: bool, asked: Option<FailedOperation>) -> Result<()> {
+pub async fn patch_verge(patch: &IVerge, persist: ConfigPersist, asked: Option<FailedOperation>) -> Result<()> {
     let system_proxy = super::effects::verge_effects(patch)
         .before_commit
         .contains(&super::effects::Effect::SystemProxy);
     enqueue(QueuedPatch::Verge {
         patch: Box::new(patch.clone()),
-        persist: !not_save_file,
+        persist,
         system_proxy,
         asked,
     })
@@ -241,9 +254,9 @@ async fn apply_clash_patch(patch: &Mapping) -> Result<()> {
     .await
 }
 
-async fn apply_verge_patch(patch: &IVerge, persist: bool) -> Result<()> {
+async fn apply_verge_patch(patch: &IVerge, persist: ConfigPersist) -> Result<()> {
     let config_write = Config::lock_config_write_bounded(CONFIG_WRITE_WAIT).await?;
-    apply_verge_patch_locked(&config_write, patch, !persist).await
+    apply_verge_patch_locked(&config_write, patch, !persist.is_persistent()).await
 }
 
 /// Apply a patch with the shared configuration write lock already held.
@@ -280,7 +293,7 @@ pub async fn fetch_verge_config() -> Result<SharedDraft<IVerge>> {
 
 #[cfg(test)]
 mod tests {
-    use super::{PatchJob, QueuedPatch, run_patch_queue};
+    use super::{ConfigPersist, PatchJob, QueuedPatch, run_patch_queue};
     use crate::config::IVerge;
     use anyhow::anyhow;
     use clash_verge_yaml::{Mapping, Value};
@@ -317,7 +330,7 @@ mod tests {
             .send(PatchJob {
                 patch: QueuedPatch::Verge {
                     patch: Box::new(IVerge::default()),
-                    persist: true,
+                    persist: ConfigPersist::Save,
                     system_proxy: false,
                     asked: None,
                 },

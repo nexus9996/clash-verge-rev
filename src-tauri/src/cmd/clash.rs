@@ -158,7 +158,12 @@ pub async fn restart_core() -> CmdResult {
 #[tauri::command]
 #[specta::specta]
 pub async fn upgrade_clash_core(force: bool) -> CmdResult<feat::CoreUpgradeReport> {
-    let report = feat::upgrade_core(force).await.with_error_code("CORE_UPGRADE_FAILED")?;
+    let mode = if force {
+        feat::UpgradeMode::Force
+    } else {
+        feat::UpgradeMode::OnlyIfNewer
+    };
+    let report = feat::upgrade_core(mode).await.with_error_code("CORE_UPGRADE_FAILED")?;
     if report.upgraded {
         handle::Handle::refresh_clash();
     }
