@@ -401,7 +401,7 @@ async fn install_managed_core(
     let rollback = rollback_path(target, elevated)?;
     let _ = std::fs::remove_file(&rollback);
     // Nothing to roll back to when the core we are replacing could not report a version.
-    let restorable = !installed.is_empty() && stage_rollback(target, &rollback, elevated);
+    let restorable = !installed.is_empty() && stage_rollback(target, &rollback, elevated).await;
 
     // Decided before anything can crash: after a failed restart the mode reads NotRunning, which
     // says nothing about whether this upgrade went through the Service.
@@ -916,9 +916,9 @@ fn rollback_path(target: &Path, elevated: bool) -> Result<PathBuf> {
 
 /// Keeps the previous bytes reachable for the rollback. A hard link cannot be created beside a
 /// root-owned target, so those copies are read into user data instead.
-fn stage_rollback(target: &Path, rollback: &Path, elevated: bool) -> bool {
+async fn stage_rollback(target: &Path, rollback: &Path, elevated: bool) -> bool {
     if elevated {
-        std::fs::copy(target, rollback).is_ok()
+        tokio::fs::copy(target, rollback).await.is_ok()
     } else {
         std::fs::hard_link(target, rollback).is_ok()
     }
