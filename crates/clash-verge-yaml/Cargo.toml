@@ -8,7 +8,8 @@ license = "GPL-3.0-only"
 indexmap = { version = "2.14.2", features = ["serde"] }
 ryu = "1"
 serde = { workspace = true }
-serde-saphyr = "3"
+# Scalar resolution is part of the migrated behavior; re-run tests/parsing.rs before bumping.
+serde-saphyr = "=3.0.0"
 
 [lints]
 workspace = true
