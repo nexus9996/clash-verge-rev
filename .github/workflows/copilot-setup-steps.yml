@@ -37,6 +37,7 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: '1.100.1'
           components: clippy, rustfmt
       - name: Install Linux build dependencies
         run: |

@@ -41,6 +41,7 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: '1.100.1'
           components: clippy
 
       - name: Add Rust Target

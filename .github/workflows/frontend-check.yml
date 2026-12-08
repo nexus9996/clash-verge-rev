@@ -147,6 +147,8 @@ jobs:
       - name: Install Rust
         if: steps.check_inputs.outputs.contract == 'true'
         uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: '1.100.1'
 
       - name: Rust Cache
         if: steps.check_inputs.outputs.contract == 'true'
