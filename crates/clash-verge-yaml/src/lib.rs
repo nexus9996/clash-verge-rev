@@ -12,8 +12,10 @@ mod index;
 mod partial_eq;
 mod tagged;
 mod value;
+mod value_de;
+mod value_ser;
 
-pub use error::{Error, MergeError};
+pub use error::{Error, Location, MergeError};
 pub use index::{Index, MappingIndex};
 pub use tagged::{Tag, TaggedValue};
 pub use value::{Mapping, Number, Value};
@@ -75,8 +77,7 @@ pub fn from_value<T>(value: Value) -> Result<T, Error>
 where
     T: for<'de> serde::Deserialize<'de>,
 {
-    let document = to_string(&value)?;
-    from_str(&document)
+    value_de::deserialize_value(value)
 }
 
 /// Converts a serializable value into the [`Value`] tree.
@@ -87,6 +88,5 @@ pub fn to_value<T>(value: T) -> Result<Value, Error>
 where
     T: serde::Serialize,
 {
-    let emitted = to_string(&value)?;
-    from_str(&emitted)
+    value_ser::serialize_value(&value)
 }

@@ -1,3 +1,5 @@
+#![allow(clippy::expect_used, reason = "tests assert by panicking")]
+
 //! Consumer-facing API parity checks.
 
 use clash_verge_yaml::{Mapping, Number, Sequence, Tag, TaggedValue, Value};
@@ -103,4 +105,44 @@ fn tagged_values_deserialize() {
     let tagged: TaggedValue = clash_verge_yaml::from_str("!Thing 1").unwrap();
     assert_eq!(tagged.tag, Tag::new("Thing"));
     assert_eq!(tagged.value.as_u64(), Some(1));
+}
+
+#[test]
+fn to_value_preserves_scalar_kinds() {
+    let nan = clash_verge_yaml::to_value(f64::NAN).unwrap();
+    assert!(matches!(nan, Value::Number(Number::Float(value)) if value.is_nan()));
+
+    let inf = clash_verge_yaml::to_value(f64::NEG_INFINITY).unwrap();
+    assert!(matches!(
+        inf,
+        Value::Number(Number::Float(value)) if value.is_infinite() && value.is_sign_negative()
+    ));
+
+    let big = clash_verge_yaml::to_value(u128::MAX).unwrap();
+    assert_eq!(big, Value::String("340282366920938463463374607431768211455".into()));
+}
+
+#[test]
+fn enums_round_trip_through_value() {
+    let ok = clash_verge_yaml::to_value(Result::<u8, String>::Ok(7)).unwrap();
+    let restored: Result<u8, String> = clash_verge_yaml::from_value(ok).unwrap();
+    assert_eq!(restored, Result::Ok(7));
+
+    let err = clash_verge_yaml::to_value(Result::<u8, String>::Err("boom".into())).unwrap();
+    let restored: Result<u8, String> = clash_verge_yaml::from_value(err).unwrap();
+    assert_eq!(restored, Result::Err("boom".to_string()));
+
+    let unit = clash_verge_yaml::to_value(Result::<(), ()>::Err(())).unwrap();
+    let restored: Result<(), ()> = clash_verge_yaml::from_value(unit).unwrap();
+    assert_eq!(restored, Result::Err(()));
+}
+
+#[test]
+fn errors_carry_a_location() {
+    let error = clash_verge_yaml::from_str::<std::collections::BTreeMap<String, Vec<u8>>>("a: 1\n")
+        .expect_err("integer is not a byte sequence");
+    let location = error.location().expect("type mismatch should carry a location");
+    assert_eq!(location.line(), 1);
+    assert!(location.column() >= 1);
+    assert!(location.index() > 0);
 }
