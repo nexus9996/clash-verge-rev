@@ -14,7 +14,6 @@ use tokio::time::timeout;
 
 #[cfg(target_os = "windows")]
 const SESSION_ENDING_STOP_TIMEOUT: Duration = Duration::from_secs(2);
-// TODO(macOS): a DNS script already running can outlast this and write after exit.
 #[cfg(not(target_os = "windows"))]
 const SESSION_ENDING_STOP_TIMEOUT: Duration = Duration::from_secs(3);
 
@@ -298,6 +297,10 @@ async fn clean_session_ending_best_effort() -> CleanupResult {
         Type::System,
         "Starting bounded session-ending best-effort cleanup"
     );
+
+    // A stop timeout below skips the DNS restore, so make sure no script can outlive the process.
+    #[cfg(target_os = "macos")]
+    crate::utils::resolve::dns::abort_in_flight_dns().await;
 
     let result = run_session_ending_cleanup_transition(
         || async {

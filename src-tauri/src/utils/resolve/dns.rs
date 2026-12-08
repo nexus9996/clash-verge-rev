@@ -6,6 +6,7 @@ use std::{
     os::unix::process::CommandExt as _,
     path::PathBuf,
     process::{Command, Stdio},
+    sync::atomic::{AtomicBool, Ordering},
     time::{Duration, Instant},
 };
 use tokio::sync::{Mutex, MutexGuard};
@@ -16,6 +17,8 @@ const PLACEHOLDER_DNS: &str = "114.114.114.114\n223.5.5.5\n1.1.1.1";
 pub(crate) const DNS_SCRIPT_TIMEOUT: Duration = Duration::from_secs(5);
 
 static DNS_LOCK: Mutex<()> = Mutex::const_new(());
+/// Exit cleanup needs to be the last DNS writer; in-flight scripts are stopped once this is set.
+static EXIT_REQUESTED: AtomicBool = AtomicBool::new(false);
 
 fn dns_state_dir() -> anyhow::Result<PathBuf> {
     // The DNS scripts persist their backups relative to their working directory.
@@ -64,17 +67,30 @@ pub async fn sync_public_dns() {
     if core_running && runtime.config.as_ref().is_some_and(needs_public_dns) {
         set_public_dns(guard).await;
     } else {
-        let _ = unset_public_dns(guard).await;
+        let _ = unset_public_dns(guard, true).await;
     }
 }
 
 pub async fn restore_public_dns() -> anyhow::Result<()> {
-    unset_public_dns(DNS_LOCK.lock().await).await
+    // Exit cleanup must be the final DNS writer: stop any script that is still running, then wait
+    // for the lock so nothing can restart after the restore below.
+    EXIT_REQUESTED.store(true, Ordering::Release);
+    unset_public_dns(DNS_LOCK.lock().await, false).await
+}
+
+/// Stops any in-flight DNS script and waits for its worker to release the lock.
+///
+/// Session-ending paths can skip the restore when the core stop times out; this still guarantees
+/// that no script keeps writing the system DNS after the process is gone.
+#[cfg(target_os = "macos")]
+pub async fn abort_in_flight_dns() {
+    EXIT_REQUESTED.store(true, Ordering::Release);
+    drop(DNS_LOCK.lock().await);
 }
 
 async fn set_public_dns(guard: MutexGuard<'static, ()>) {
     logging!(debug, Type::Config, "try to set system dns");
-    let result = run_dns_script(DnsScript::Set, guard).await;
+    let result = run_dns_script(DnsScript::Set, guard, true).await;
     match result {
         Ok(DnsScriptOutcome::Complete) => logging!(info, Type::Config, "set system dns successfully"),
         Ok(DnsScriptOutcome::Deferred) => {
@@ -84,9 +100,11 @@ async fn set_public_dns(guard: MutexGuard<'static, ()>) {
     }
 }
 
-async fn unset_public_dns(guard: MutexGuard<'static, ()>) -> anyhow::Result<()> {
+async fn unset_public_dns(guard: MutexGuard<'static, ()>, honor_exit_signal: bool) -> anyhow::Result<()> {
     logging!(debug, Type::Config, "try to unset system dns");
-    let result = run_dns_script(DnsScript::Restore, guard).await.map(|_| ());
+    let result = run_dns_script(DnsScript::Restore, guard, honor_exit_signal)
+        .await
+        .map(|_| ());
     match &result {
         Ok(()) => logging!(info, Type::Config, "unset system dns successfully"),
         Err(err) => logging!(error, Type::Config, "unset system dns failed: {err:#}"),
@@ -104,8 +122,13 @@ enum DnsScriptOutcome {
     Deferred,
 }
 
-/// On timeout the script's whole process group is killed, so no networksetup it started writes late.
-async fn run_dns_script(action: DnsScript, guard: MutexGuard<'static, ()>) -> anyhow::Result<DnsScriptOutcome> {
+/// On timeout or exit request the script's whole process group is killed, so no networksetup it
+/// started writes late.
+async fn run_dns_script(
+    action: DnsScript,
+    guard: MutexGuard<'static, ()>,
+    honor_exit_signal: bool,
+) -> anyhow::Result<DnsScriptOutcome> {
     let script_name = match action {
         DnsScript::Set => "set_dns.sh",
         DnsScript::Restore => "unset_dns.sh",
@@ -132,10 +155,12 @@ async fn run_dns_script(action: DnsScript, guard: MutexGuard<'static, ()>) -> an
             if let Some(status) = child.try_wait()? {
                 break status;
             }
+            if honor_exit_signal && EXIT_REQUESTED.load(Ordering::Acquire) {
+                kill_script(&mut child)?;
+                bail!("cancelled because the app is exiting");
+            }
             if Instant::now() >= deadline {
-                // SAFETY: the child was spawned with `process_group(0)`, so its pid is the leader of its own group.
-                unsafe { libc::killpg(libc::pid_t::try_from(child.id())?, libc::SIGKILL) };
-                child.wait()?;
+                kill_script(&mut child)?;
                 bail!("timed out after {} s", DNS_SCRIPT_TIMEOUT.as_secs());
             }
             std::thread::sleep(Duration::from_millis(20));
@@ -158,6 +183,14 @@ async fn run_dns_script(action: DnsScript, guard: MutexGuard<'static, ()>) -> an
     })
     .await
     .context("DNS script task failed")?
+}
+
+/// Kills the script's whole process group; `process_group(0)` made the child its leader.
+fn kill_script(child: &mut std::process::Child) -> anyhow::Result<()> {
+    // SAFETY: the child was spawned with `process_group(0)`, so its pid is the leader of its own group.
+    unsafe { libc::killpg(libc::pid_t::try_from(child.id())?, libc::SIGKILL) };
+    child.wait()?;
+    Ok(())
 }
 
 #[cfg(test)]
