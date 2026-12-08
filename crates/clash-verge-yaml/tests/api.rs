@@ -85,3 +85,22 @@ fn sequence_alias_is_exported() {
     let sequence: Sequence = vec![Value::from(1)];
     assert_eq!(sequence.as_slice(), &[Value::from(1)]);
 }
+
+#[test]
+fn from_value_restores_trees() {
+    let value: Value = clash_verge_yaml::from_str("a: 1\nb: [true, '001']\nc: !Thing x\n").unwrap();
+    let restored: Value = clash_verge_yaml::from_value(value.clone()).unwrap();
+    assert_eq!(restored, value);
+
+    let simple: Value = clash_verge_yaml::from_str("a: 1\nb: 2\n").unwrap();
+    let typed: std::collections::BTreeMap<String, i64> = clash_verge_yaml::from_value(simple).unwrap();
+    assert_eq!(typed.get("a"), Some(&1));
+    assert_eq!(typed.get("b"), Some(&2));
+}
+
+#[test]
+fn tagged_values_deserialize() {
+    let tagged: TaggedValue = clash_verge_yaml::from_str("!Thing 1").unwrap();
+    assert_eq!(tagged.tag, Tag::new("Thing"));
+    assert_eq!(tagged.value.as_u64(), Some(1));
+}
