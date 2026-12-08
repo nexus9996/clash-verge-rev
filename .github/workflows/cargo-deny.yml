@@ -34,4 +34,4 @@ jobs:
           # cargo-deny only reads the dependency graph, but cargo still enforces
           # each dependency's rust-version; keep this in step with rust-toolchain.toml.
           rust-version: "1.100.1"
-          command: check bans sources
+          command: check bans licenses sources

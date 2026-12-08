@@ -459,7 +459,7 @@ pub fn snapshot_path(original_path: &Path) -> Result<PathBuf> {
     let temp_path = temp_dir.join(format!(
         "{}_{}.log",
         original_path.file_stem().unwrap_or_default().to_string_lossy(),
-        chrono::Local::now().format("%Y-%m-%d_%H-%M-%S")
+        jiff::ZonedDateTime::now().strftime("%Y-%m-%d_%H-%M-%S")
     ));
 
     std::fs::copy(original_path, &temp_path).map_err(|error| {

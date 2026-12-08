@@ -114,7 +114,7 @@ async fn from_local(
         }),
         home: None,
         proxy_chain: None,
-        updated: Some(chrono::Local::now().timestamp() as usize),
+        updated: Some(jiff::Timestamp::now().as_second() as usize),
         file_data: Some(file_data.unwrap_or_else(|| tmpl::ITEM_LOCAL.into())),
     })
 }
@@ -272,7 +272,7 @@ pub(crate) async fn prepare_remote_refresh(
     Ok(RemoteProfileRefresh {
         extra: downloaded.extra,
         home: downloaded.home,
-        updated: chrono::Local::now().timestamp() as usize,
+        updated: jiff::Timestamp::now().as_second() as usize,
         option: resolved,
         body: downloaded.body,
     })
@@ -290,7 +290,7 @@ pub(super) fn build_merge_profile(uid: Option<String>) -> PrfItem {
         uid: Some(id),
         itype: Some("merge".into()),
         file: Some(file),
-        updated: Some(chrono::Local::now().timestamp() as usize),
+        updated: Some(jiff::Timestamp::now().as_second() as usize),
         file_data: Some(template),
         ..Default::default()
     }
@@ -307,7 +307,7 @@ pub(super) fn build_script_profile(uid: Option<String>) -> PrfItem {
         uid: Some(id),
         itype: Some("script".into()),
         file: Some(file),
-        updated: Some(chrono::Local::now().timestamp() as usize),
+        updated: Some(jiff::Timestamp::now().as_second() as usize),
         file_data: Some(tmpl::ITEM_SCRIPT.into()),
         ..Default::default()
     }
@@ -321,7 +321,7 @@ fn new_seq_item(prefix: &str, itype: &str, template: &str) -> PrfItem {
         uid: Some(uid),
         itype: Some(itype.into()),
         file: Some(file),
-        updated: Some(chrono::Local::now().timestamp() as usize),
+        updated: Some(jiff::Timestamp::now().as_second() as usize),
         file_data: Some(template.into()),
         ..Default::default()
     }

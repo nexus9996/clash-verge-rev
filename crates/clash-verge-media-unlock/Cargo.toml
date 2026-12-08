@@ -8,7 +8,7 @@ license = "GPL-3.0-only"
 specta = { version = "=2.0.0-rc.26", features = ["derive", "function"] }
 clash-verge-logging = { workspace = true }
 log = { workspace = true }
-chrono = { workspace = true }
+jiff = { workspace = true }
 reqwest = { workspace = true }
 rust_iso3166 = { workspace = true }
 serde = { workspace = true, features = ["derive"] }

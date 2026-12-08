@@ -3,7 +3,6 @@ use crate::config::{Config, IVerge};
 use crate::core::{CoreManager, handle};
 use crate::process::AsyncHandler;
 use crate::{Type, logging};
-use chrono::{DateTime, TimeDelta, Utc};
 use clash_verge_draft::SharedDraft;
 use parking_lot::Mutex;
 use std::collections::HashMap;
@@ -125,7 +124,7 @@ pub async fn sync_target() {
 struct Evaluator<'a> {
     proxies: &'a HashMap<String, Proxy>,
     default_url: Option<&'a str>,
-    now: DateTime<Utc>,
+    now: jiff::Timestamp,
 }
 
 impl<'a> Evaluator<'a> {
@@ -188,12 +187,12 @@ impl<'a> Evaluator<'a> {
         let Some(record) = proxy.extra.get(url).and_then(|extra| extra.history.last()) else {
             return TrayHealth::Unknown;
         };
-        let Ok(time) = DateTime::parse_from_rfc3339(&record.time) else {
+        let Ok(time) = record.time.parse::<jiff::Timestamp>() else {
             return TrayHealth::Unknown;
         };
-        let age = self.now.signed_duration_since(time);
+        let age = self.now.as_second() - time.as_second();
         // 30 minutes matches the frontend delay cache TTL in `src/services/delay.ts`.
-        if age > TimeDelta::minutes(30) || age < -TimeDelta::minutes(5) {
+        if !(-5 * 60..=30 * 60).contains(&age) {
             return TrayHealth::Unknown;
         }
         if record.delay > 0 {
@@ -208,7 +207,7 @@ fn evaluate<'a>(
     proxies: &'a HashMap<String, Proxy>,
     group: &'a str,
     default_url: Option<&'a str>,
-    now: DateTime<Utc>,
+    now: jiff::Timestamp,
 ) -> TrayHealth {
     Evaluator {
         proxies,
@@ -227,7 +226,7 @@ async fn poll_once() {
     };
     let group = target.group().unwrap_or_default();
     let health = match tokio::time::timeout(Duration::from_secs(3), handle::Handle::mihomo().get_proxies()).await {
-        Ok(Ok(proxies)) => evaluate(&proxies.proxies, group, target.default_url(), Utc::now()),
+        Ok(Ok(proxies)) => evaluate(&proxies.proxies, group, target.default_url(), jiff::Timestamp::now()),
         Ok(Err(err)) => {
             logging!(debug, Type::Tray, "托盘健康状态获取失败: {err}");
             TrayHealth::Unknown
@@ -302,6 +301,12 @@ mod tests {
     use super::*;
     use tauri_plugin_mihomo::models::{DelayHistory, Extra};
 
+    fn build_history_time(minutes_ago: i64) -> String {
+        jiff::Timestamp::from_second(jiff::Timestamp::now().as_second() - minutes_ago * 60)
+            .unwrap_or(jiff::Timestamp::UNIX_EPOCH)
+            .to_string()
+    }
+
     fn proxy(
         name: &str,
         proxy_type: ProxyType,
@@ -313,7 +318,7 @@ mod tests {
         let history = delays
             .iter()
             .map(|(minutes_ago, delay)| DelayHistory {
-                time: (Utc::now() - TimeDelta::minutes(*minutes_ago)).to_rfc3339(),
+                time: build_history_time(*minutes_ago),
                 delay: *delay,
             })
             .collect();
@@ -336,7 +341,7 @@ mod tests {
 
     fn eval(items: Vec<Proxy>, default_url: Option<&str>) -> TrayHealth {
         let proxies = items.into_iter().map(|proxy| (proxy.name.clone(), proxy)).collect();
-        evaluate(&proxies, "G", default_url, Utc::now())
+        evaluate(&proxies, "G", default_url, jiff::Timestamp::now())
     }
 
     #[test]

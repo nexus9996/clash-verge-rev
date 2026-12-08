@@ -13,7 +13,6 @@ use crate::{
     },
 };
 use anyhow::{Context as _, Result};
-use chrono::{Local, TimeZone as _};
 use clash_verge_logging::Type;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 use std::path::Path;
@@ -87,14 +86,10 @@ pub async fn delete_log() -> Result<()> {
             return Err(anyhow::anyhow!("invalid time str"));
         }
 
-        let year = i32::from_str(sa[0])?;
-        let month = u32::from_str(sa[1])?;
-        let day = u32::from_str(sa[2])?;
-        let time = chrono::NaiveDate::from_ymd_opt(year, month, day)
-            .ok_or_else(|| anyhow::anyhow!("invalid time str"))?
-            .and_hms_opt(0, 0, 0)
-            .ok_or_else(|| anyhow::anyhow!("invalid time str"))?;
-        Ok(time)
+        let year = i16::from_str(sa[0])?;
+        let month = i8::from_str(sa[1])?;
+        let day = i8::from_str(sa[2])?;
+        jiff::civil::Date::new(year, month, day).map_err(|_| anyhow::anyhow!("invalid time str"))
     };
 
     let process_file = async move |file: DirEntry| -> Result<()> {
@@ -102,15 +97,10 @@ pub async fn delete_log() -> Result<()> {
         let file_name = file_name.to_str().unwrap_or_default();
 
         if file_name.ends_with(".log") {
-            let now = Local::now();
+            let now = jiff::ZonedDateTime::now();
             let created_time = parse_time_str(&file_name[0..file_name.len() - 4])?;
-            let file_time = Local
-                .from_local_datetime(&created_time)
-                .single()
-                .ok_or_else(|| anyhow::anyhow!("invalid local datetime"))?;
-
-            let duration = now.signed_duration_since(file_time);
-            if duration.num_days() > day {
+            let age = now.date().duration_since(created_time).as_secs();
+            if age > day * 86_400 {
                 let _ = file.path().remove_if_exists().await;
                 logging!(debug, Type::Setup, "delete log file: {}", file_name);
             }
@@ -158,7 +148,7 @@ async fn is_logs_dir_writable(log_dir: &Path) -> bool {
     let probe_path = log_dir.join(format!(
         ".clash-verge-write-test-{}-{}",
         std::process::id(),
-        Local::now().timestamp_nanos_opt().unwrap_or_default()
+        jiff::Timestamp::now().as_nanosecond()
     ));
 
     match fs::OpenOptions::new()
@@ -194,7 +184,7 @@ async fn is_logs_dir_writable(log_dir: &Path) -> bool {
 
 #[cfg(target_os = "macos")]
 fn available_legacy_path(parent: &Path, prefix: &str) -> Result<PathBuf> {
-    let timestamp = Local::now().format("%Y%m%d%H%M%S");
+    let timestamp = jiff::ZonedDateTime::now().strftime("%Y%m%d%H%M%S");
     let base_name = format!("{prefix}-{timestamp}");
     let candidate = parent.join(&base_name);
 

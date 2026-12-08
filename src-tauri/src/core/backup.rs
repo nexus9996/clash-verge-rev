@@ -344,7 +344,7 @@ impl Drop for TempBackupFile {
 
 /// Creates an unpredictable, private temporary archive so a pre-planted path cannot be reused.
 fn create_temp_backup_file() -> Result<(PathBuf, std::fs::File), Error> {
-    let now = chrono::Local::now().format("%Y-%m-%d_%H-%M-%S").to_string();
+    let now = jiff::ZonedDateTime::now().strftime("%Y-%m-%d_%H-%M-%S").to_string();
     loop {
         let path = temp_dir().join(format!("{OS}-backup-{now}-{}.zip", nanoid::nanoid!()));
         let mut options = std::fs::OpenOptions::new();
@@ -373,7 +373,7 @@ pub async fn create_backup() -> Result<(String, TempBackupFile), Error> {
 }
 
 fn create_backup_sync() -> Result<(String, TempBackupFile), Error> {
-    let now = chrono::Local::now().format("%Y-%m-%d_%H-%M-%S").to_string();
+    let now = jiff::ZonedDateTime::now().strftime("%Y-%m-%d_%H-%M-%S").to_string();
     let zip_file_name: String = format!("{OS}-backup-{now}.zip").into();
     let (zip_path, file) = create_temp_backup_file()?;
     let temporary = TempBackupFile::new(zip_path);

@@ -1037,7 +1037,6 @@ dependencies = [
  "backon",
  "base64 0.23.1",
  "bytes",
- "chrono",
  "clash-verge-backup-archive",
  "clash-verge-config-render",
  "clash-verge-draft",
@@ -1066,6 +1065,7 @@ dependencies = [
  "gethostname",
  "getrandom 0.4.4",
  "http-body-util",
+ "jiff 1.1.0",
  "keyring-core",
  "libc",
  "log",
@@ -1190,8 +1190,8 @@ dependencies = [
 name = "clash-verge-media-unlock"
 version = "0.1.0"
 dependencies = [
- "chrono",
  "clash-verge-logging",
+ "jiff 1.1.0",
  "log",
  "reqwest",
  "rust_iso3166",

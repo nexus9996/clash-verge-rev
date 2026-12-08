@@ -97,7 +97,7 @@ impl Timer {
     }
 
     fn gen_map_from_items(items: &[PrfItem], initializing: bool) -> HashMap<String, TaskSchedule> {
-        let now = chrono::Local::now().timestamp();
+        let now = jiff::Timestamp::now().as_second();
         let mut new_map = HashMap::new();
 
         for item in items {

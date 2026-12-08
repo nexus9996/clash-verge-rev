@@ -1,6 +1,5 @@
 use crate::utils::dirs;
 use anyhow::{Context as _, Result};
-use chrono::Local;
 use std::{
     fs::OpenOptions,
     io::Write as _,
@@ -57,7 +56,7 @@ fn append_error(path: &Path, detail: &str) -> Result<()> {
     writeln!(
         file,
         "[{}] ERROR [Startup] {detail}",
-        Local::now().format("%Y-%m-%d %H:%M:%S%.3f")
+        jiff::ZonedDateTime::now().strftime("%Y-%m-%d %H:%M:%S%.3f")
     )
     .context("failed to write startup log")?;
     file.flush().context("failed to flush startup log")?;

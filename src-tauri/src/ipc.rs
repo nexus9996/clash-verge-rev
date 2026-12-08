@@ -134,14 +134,18 @@ pub struct YamlValue(#[specta(type = JsonValue)] pub serde_yaml_ng::Value);
 pub struct WebDavFile {
     pub href: String,
     #[specta(type = String)]
-    pub last_modified: chrono::DateTime<chrono::Utc>,
+    pub last_modified: jiff::Timestamp,
 }
 
 impl From<reqwest_dav::list_cmd::ListFile> for WebDavFile {
     fn from(file: reqwest_dav::list_cmd::ListFile) -> Self {
         Self {
             href: file.href,
-            last_modified: file.last_modified,
+            last_modified: file
+                .last_modified
+                .timestamp_nanos_opt()
+                .and_then(|nanos| jiff::Timestamp::from_nanosecond(i128::from(nanos)).ok())
+                .unwrap_or(jiff::Timestamp::UNIX_EPOCH),
         }
     }
 }

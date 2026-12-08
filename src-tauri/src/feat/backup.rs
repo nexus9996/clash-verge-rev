@@ -8,7 +8,6 @@ use crate::{
     },
 };
 use anyhow::{Result, anyhow, bail};
-use chrono::Utc;
 use clash_verge_backup_archive::ValidatedBackup;
 use clash_verge_logging::{Type, logging};
 use clash_verge_profile_store::RECOVERY_ENTRY_NAMES;
@@ -471,7 +470,7 @@ pub async fn list_local_backup() -> Result<Vec<LocalBackupFile>> {
         };
         let last_modified = metadata
             .modified()
-            .map_or_default(|time| chrono::DateTime::<Utc>::from(time).to_rfc3339());
+            .map_or_default(|time| jiff::Timestamp::try_from(time).map_or_default(|stamp| stamp.to_string()));
         backups.push(LocalBackupFile {
             filename: file_name.into(),
             path: path.to_string_lossy().into(),

@@ -1418,8 +1418,8 @@ async fn provider_load_times() -> Result<ProviderLoadTimes> {
 }
 
 fn epoch_nanos(rfc3339: &str) -> Option<u64> {
-    let parsed = chrono::DateTime::parse_from_rfc3339(rfc3339).ok()?;
-    u64::try_from(parsed.timestamp_nanos_opt()?).ok()
+    let parsed: jiff::Timestamp = rfc3339.parse().ok()?;
+    u64::try_from(parsed.as_nanosecond()).ok()
 }
 
 // Allow timestamp granularity; missing load times fall back to settling.

@@ -1,9 +1,7 @@
-use chrono::Local;
 use reqwest::{Client, StatusCode};
 
 pub fn get_local_date_string() -> String {
-    let now = Local::now();
-    now.format("%Y-%m-%d %H:%M:%S").to_string()
+    jiff::ZonedDateTime::now().strftime("%Y-%m-%d %H:%M:%S").to_string()
 }
 
 pub fn country_code_to_emoji(country_code: &str) -> String {
