@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  isStableReleaseTag,
   parseAutobuildVersion,
   selectNewestPrerelease,
   selectReleaseAssets,
@@ -156,5 +157,23 @@ describe('selectReleaseAssets', () => {
       `Clash.Verge-${version}-1.x86_64.rpm`,
       `Clash.Verge-${version}-1.x86_64.rpm.sig`,
     ])
+  })
+})
+
+describe('isStableReleaseTag', () => {
+  it('accepts semver release tags, with or without the v prefix', () => {
+    expect(isStableReleaseTag('v2.6.0')).toBe(true)
+    expect(isStableReleaseTag('2.6.0')).toBe(true)
+  })
+
+  it('rejects the updater channels own releases', () => {
+    expect(isStableReleaseTag('updater')).toBe(false)
+    expect(isStableReleaseTag('updater-alpha')).toBe(false)
+    expect(isStableReleaseTag('autobuild')).toBe(false)
+  })
+
+  it('rejects prereleases and missing tags', () => {
+    expect(isStableReleaseTag('v2.6.0-rc.1')).toBe(false)
+    expect(isStableReleaseTag(null)).toBe(false)
   })
 })

@@ -41,6 +41,13 @@ export const selectReleaseAssets = (assets, version) => {
   return all.filter((asset) => pattern.test(asset?.name ?? ''))
 }
 
+/**
+ * A shipped version tag, unlike the `updater`/`updater-alpha` releases this
+ * script creates itself; the newest non-draft release can be one of those, so
+ * its tag cannot be trusted as the stable channel source.
+ */
+export const isStableReleaseTag = (tag) => /^v?\d+\.\d+\.\d+$/.test(tag ?? '')
+
 // Tags that the updater can publish to the alpha channel: the updater parses
 // `version` (or the legacy `name`) as semver, so the suffix must be a channel
 // semver understands plus an optional numeric build.
@@ -157,7 +164,15 @@ async function resolveUpdater() {
     )
   }
 
-  const stableTag = latestRelease ? { name: latestRelease.tag_name } : null
+  const stableTag =
+    latestRelease && isStableReleaseTag(latestRelease.tag_name)
+      ? { name: latestRelease.tag_name }
+      : null
+  if (latestRelease && !stableTag) {
+    console.warn(
+      `Latest release "${latestRelease.tag_name}" is not a version tag; treating the repository as having no stable release`,
+    )
+  }
   const autobuildRelease = stableTag
     ? null
     : allReleases.find(
