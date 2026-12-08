@@ -36,7 +36,9 @@ export const parseAutobuildVersion = (assets) => {
 export const selectReleaseAssets = (assets, version) => {
   const all = assets ?? []
   if (!version) return all
-  return all.filter((asset) => (asset?.name ?? '').includes(`_${version}_`))
+  const escaped = version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const pattern = new RegExp(`(?:^|[_-])${escaped}(?:[_.-]|$)`)
+  return all.filter((asset) => pattern.test(asset?.name ?? ''))
 }
 
 // Tags that the updater can publish to the alpha channel: the updater parses

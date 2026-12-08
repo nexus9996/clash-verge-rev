@@ -140,4 +140,21 @@ describe('selectReleaseAssets', () => {
     expect(selectReleaseAssets(assets, null)).toEqual(assets)
     expect(selectReleaseAssets(undefined, null)).toEqual([])
   })
+
+  it('keeps rpm assets, whose name separates the version with dashes', () => {
+    const version = '2.6.0+autobuild.1208.640ebff'
+    const names = selectReleaseAssets(
+      [
+        { name: `Clash.Verge-${version}-1.x86_64.rpm` },
+        { name: `Clash.Verge-${version}-1.x86_64.rpm.sig` },
+        { name: 'Clash.Verge-2.5.9+autobuild.1026.aaa-1.x86_64.rpm' },
+      ],
+      version,
+    ).map((asset) => asset.name)
+
+    expect(names).toEqual([
+      `Clash.Verge-${version}-1.x86_64.rpm`,
+      `Clash.Verge-${version}-1.x86_64.rpm.sig`,
+    ])
+  })
 })
