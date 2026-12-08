@@ -47,7 +47,7 @@ pub async fn set_dns_override(
 
     if enabled {
         let content = tokio::fs::read_to_string(dirs::app_home_dir()?.join(DNS_CONFIG)).await?;
-        serde_yaml_ng::from_str::<serde_yaml_ng::Mapping>(&content)?;
+        clash_verge_yaml::from_str::<clash_verge_yaml::Mapping>(&content)?;
     }
 
     let verge = Config::verge().await;

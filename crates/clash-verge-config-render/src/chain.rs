@@ -1,5 +1,5 @@
 use crate::seq::SeqMap;
-use serde_yaml_ng::Mapping;
+use clash_verge_yaml::Mapping;
 use std::sync::Arc;
 use tristr::alias::String;
 

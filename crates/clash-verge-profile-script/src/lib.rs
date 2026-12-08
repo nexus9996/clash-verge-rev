@@ -5,14 +5,14 @@ function main(config, profileName) {
 }
 ";
 
-fn lowercase_key(key: &str) -> serde_yaml_ng::Value {
+fn lowercase_key(key: &str) -> clash_verge_yaml::Value {
     let mut key = tristr::alias::String::from(key);
     key.make_ascii_lowercase();
-    serde_yaml_ng::Value::from(key.as_str())
+    clash_verge_yaml::Value::from(key.as_str())
 }
 
-fn use_lowercase(config: serde_yaml_ng::Mapping) -> serde_yaml_ng::Mapping {
-    let mut lowercased = serde_yaml_ng::Mapping::new();
+fn use_lowercase(config: clash_verge_yaml::Mapping) -> clash_verge_yaml::Mapping {
+    let mut lowercased = clash_verge_yaml::Mapping::new();
     for (key, value) in config {
         if let Some(key_str) = key.as_str() {
             lowercased.insert(lowercase_key(key_str), value);
@@ -23,10 +23,10 @@ fn use_lowercase(config: serde_yaml_ng::Mapping) -> serde_yaml_ng::Mapping {
 
 use anyhow::{Error, Result};
 use clash_verge_logging::{Type, logging};
+use clash_verge_yaml::{Mapping, Value};
 use parking_lot::Mutex;
 use rquickjs::{Context, Function, Runtime};
 use serde::ser::SerializeMap as _;
-use serde_yaml_ng::{Mapping, Value};
 use std::{
     cell::RefCell,
     sync::Arc,
@@ -394,7 +394,7 @@ pub fn validate(source: &str) -> Result<(), std::string::String> {
 mod tests {
     use super::use_lowercase;
     use super::{LowercaseKeys, MAX_OUTPUTS, eval_script, with_runtime};
-    use serde_yaml_ng::Mapping;
+    use clash_verge_yaml::Mapping;
     use std::time::{Duration, Instant};
 
     fn run(script: &str, config_json: &str) -> super::EvalOutcome {
@@ -412,7 +412,7 @@ mod tests {
 
     #[test]
     fn lowercased_script_input_matches_the_owned_mapping() -> anyhow::Result<()> {
-        let config: Mapping = serde_yaml_ng::from_str(
+        let config: Mapping = clash_verge_yaml::from_str(
             r"Mode: rule
 mode: global
 Rules:
@@ -442,7 +442,7 @@ nested:
         let config = outcome.expect("script should succeed");
         assert_eq!(
             config.get("proxies").and_then(|value| value.as_sequence()).cloned(),
-            Some(vec![serde_yaml_ng::Value::from("111")])
+            Some(vec![clash_verge_yaml::Value::from("111")])
         );
         assert_eq!(logs.len(), 1);
         assert_eq!(logs[0].0.as_str(), "log");

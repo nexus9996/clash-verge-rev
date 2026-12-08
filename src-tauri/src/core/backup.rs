@@ -399,7 +399,7 @@ fn create_backup_sync() -> Result<(String, TempBackupFile), Error> {
         .write_all(&std::fs::read(dirs::clash_path()?)?)?;
 
     let verge_text = std::fs::read_to_string(dirs::verge_path()?)?;
-    let mut verge_config: serde_json::Value = serde_yaml_ng::from_str(&verge_text)?;
+    let mut verge_config: serde_json::Value = clash_verge_yaml::from_str(&verge_text)?;
     if let Some(obj) = verge_config.as_object_mut() {
         obj.remove("webdav_username");
         obj.remove("webdav_password");
@@ -408,7 +408,7 @@ fn create_backup_sync() -> Result<(String, TempBackupFile), Error> {
     }
     archive
         .start_file(dirs::VERGE_CONFIG)?
-        .write_all(serde_yaml_ng::to_string(&verge_config)?.as_bytes())?;
+        .write_all(clash_verge_yaml::to_string(&verge_config)?.as_bytes())?;
 
     let dns_config_path = dirs::app_home_dir()?.join(DNS_CONFIG);
     if dns_config_path.exists() {

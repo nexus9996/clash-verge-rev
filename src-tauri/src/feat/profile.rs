@@ -23,8 +23,8 @@ pub async fn toggle_proxy_profile(profile_index: &str) {
 }
 
 /// First `select` group in config order that lists `group_name`.
-fn parent_selector<'a>(groups: &'a [serde_yaml_ng::Value], group_name: &str) -> Option<&'a str> {
-    let field = |group: &'a serde_yaml_ng::Value, key: &str| group.get(key)?.as_str();
+fn parent_selector<'a>(groups: &'a [clash_verge_yaml::Value], group_name: &str) -> Option<&'a str> {
+    let field = |group: &'a clash_verge_yaml::Value, key: &str| group.get(key)?.as_str();
     groups
         .iter()
         .filter(|group| field(group, "type") == Some("select"))
@@ -226,7 +226,7 @@ mod tests {
 
     #[test]
     fn only_the_first_select_group_follows_a_group() -> Result<()> {
-        let groups: Vec<serde_yaml_ng::Value> = serde_yaml_ng::from_str(
+        let groups: Vec<clash_verge_yaml::Value> = clash_verge_yaml::from_str(
             "
 - { name: GLOBAL, type: select, proxies: [Auto, Proxy, Direct] }
 - { name: Auto, type: url-test, proxies: [Node] }
@@ -242,14 +242,14 @@ mod tests {
 
     #[test]
     fn rules_reach_the_groups_on_their_current_path() -> Result<()> {
-        let groups: Vec<Proxy> = serde_yaml_ng::from_str(
+        let groups: Vec<Proxy> = clash_verge_yaml::from_str(
             "
 - { name: Proxy, type: Selector, now: Auto }
 - { name: Auto, type: URLTest, now: Node }
 - { name: Spare, type: Selector, now: Node }
 ",
         )?;
-        let rules: Vec<Rule> = serde_yaml_ng::from_str("[{ proxy: DIRECT }, { proxy: Proxy }]")?;
+        let rules: Vec<Rule> = clash_verge_yaml::from_str("[{ proxy: DIRECT }, { proxy: Proxy }]")?;
 
         assert!(rules_reach(&groups, &rules, "Auto"));
         assert!(!rules_reach(&groups, &rules, "Spare"));

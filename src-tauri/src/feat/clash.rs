@@ -11,7 +11,7 @@ use crate::{
 use bytes::BytesMut;
 use clash_verge_draft::DraftTransaction;
 use clash_verge_logging::{Type, logging};
-use serde_yaml_ng::{Mapping, Value};
+use clash_verge_yaml::{Mapping, Value};
 use std::sync::{Arc, LazyLock};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tristr::alias::String;

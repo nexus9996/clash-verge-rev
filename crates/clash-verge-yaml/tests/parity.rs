@@ -140,6 +140,10 @@ fn core_documents_agree() {
         ),
         ("quoted_keys", "'key with spaces': 1\n\"other key\": 2\n"),
         ("null_mapping_value", "a:\nb: 1\n"),
+        ("tagged_scalar", "explicit: !custom 2026-9-14\n"),
+        ("tagged_sequence", "items: !Thing [1, 2]\n"),
+        ("special_floats", "a: .inf\nb: -.inf\nc: .nan\n"),
+        ("leading_zero_decimal", "a: 001\n"),
     ];
 
     for (name, document) in fixtures {
@@ -153,6 +157,7 @@ fn invalid_documents_fail_in_both() {
         ("unclosed_sequence", "a: [1\n"),
         ("tab_indent", "a:\n\tb: 1\n"),
         ("bad_mapping", "a: {b: 1\n"),
+        ("integer_out_of_range", "a: 123456789012345678901234567890\n"),
     ] {
         assert_both_reject(name, document);
     }
@@ -216,52 +221,6 @@ fn collect_yaml(directory: &Path, found: &mut Vec<PathBuf>) {
             found.push(path);
         }
     }
-}
-
-/// Cases where the engines deliberately disagree. Each assertion pins the exact
-/// difference so a future `serde-saphyr` change makes us revisit the migration.
-#[test]
-fn documented_divergences() {
-    let ng = canon_ng("a: .inf\nb: -.inf\nc: .nan\n").unwrap();
-    let ours = canon_new("a: .inf\nb: -.inf\nc: .nan\n").unwrap();
-    assert!(matches!(
-        mapping_value(&ng, "a"),
-        Canon::Float(value) if value.is_infinite() && value.is_sign_positive()
-    ));
-    assert!(matches!(
-        mapping_value(&ng, "b"),
-        Canon::Float(value) if value.is_infinite() && value.is_sign_negative()
-    ));
-    assert!(matches!(
-        mapping_value(&ng, "c"),
-        Canon::Float(value) if value.is_nan()
-    ));
-    // Typeless targets cannot carry non-finite floats, so they round-trip as strings.
-    assert_eq!(mapping_value(&ours, "a"), &Canon::String(".inf".into()));
-    assert_eq!(mapping_value(&ours, "b"), &Canon::String("-.inf".into()));
-    assert_eq!(mapping_value(&ours, "c"), &Canon::String(".nan".into()));
-
-    // Integers beyond `u64` fail in `serde_yaml_ng`; `serde-saphyr` falls back to a lossy f64.
-    let huge = "a: 123456789012345678901234567890\n";
-    assert!(canon_ng(huge).is_err());
-    let ours = canon_new(huge).unwrap();
-    assert!(matches!(
-        mapping_value(&ours, "a"),
-        Canon::Float(value) if *value > 1.0e29
-    ));
-}
-
-fn mapping_value<'a>(canon: &'a Canon, key: &str) -> &'a Canon {
-    let Canon::Mapping(entries) = canon else {
-        panic!("expected a mapping");
-    };
-    entries
-        .iter()
-        .find_map(|(candidate, value)| match candidate {
-            Canon::String(name) if name == key => Some(value),
-            _ => None,
-        })
-        .unwrap_or_else(|| panic!("missing key {key}"))
 }
 
 #[test]

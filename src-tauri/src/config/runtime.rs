@@ -1,4 +1,4 @@
-use serde_yaml_ng::{Mapping, Value};
+use clash_verge_yaml::{Mapping, Value};
 use std::{
     collections::{HashMap, HashSet},
     sync::Arc,
@@ -67,7 +67,7 @@ impl IRuntime {
 #[cfg(test)]
 mod tests {
     use super::IRuntime;
-    use serde_yaml_ng::Mapping;
+    use clash_verge_yaml::Mapping;
     use std::sync::Arc;
 
     #[test]

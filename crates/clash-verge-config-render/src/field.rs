@@ -1,4 +1,4 @@
-use serde_yaml_ng::{Mapping, Value};
+use clash_verge_yaml::{Mapping, Value};
 use tristr::alias::String;
 
 pub const HANDLE_FIELDS: [&str; 12] = [

@@ -127,7 +127,7 @@ pub(crate) fn note_network_change() {
 #[cfg(unix)]
 async fn reconcile() {
     use super::ipv6_detect::{self, Ipv6Underlay};
-    use serde_yaml_ng::Value;
+    use clash_verge_yaml::Value;
 
     let previous = ipv6_detect::cached();
     let probed = AsyncHandler::spawn_blocking(ipv6_detect::probe)

@@ -10,8 +10,8 @@ use std::{
 };
 
 use app_lib::utils::yaml_emitter;
+use clash_verge_yaml::{Mapping, Value};
 use criterion::{BenchmarkId, Criterion, Throughput, criterion_group, criterion_main};
-use serde_yaml_ng::{Mapping, Value};
 use zip::{
     CompressionMethod,
     write::{SimpleFileOptions, ZipWriter},
@@ -87,7 +87,7 @@ fn fixture(proxy_count: usize, date_like_password: bool, fake_ip_filter: bool) -
 }
 
 fn rendered(config: &Mapping) -> String {
-    serde_yaml_ng::to_string(config).unwrap_or_default()
+    clash_verge_yaml::to_string(config).unwrap_or_default()
 }
 
 fn yaml_benchmarks(criterion: &mut Criterion) {
@@ -101,10 +101,10 @@ fn yaml_benchmarks(criterion: &mut Criterion) {
         group.throughput(Throughput::Bytes(plain_yaml.len() as u64));
 
         group.bench_function(BenchmarkId::new("parse_profile", proxy_count), |bencher| {
-            bencher.iter(|| serde_yaml_ng::from_str::<Mapping>(black_box(&plain_yaml)).ok())
+            bencher.iter(|| clash_verge_yaml::from_str::<Mapping>(black_box(&plain_yaml)).ok())
         });
         group.bench_function(BenchmarkId::new("serialize_plain", proxy_count), |bencher| {
-            bencher.iter(|| serde_yaml_ng::to_string(black_box(&plain)).ok())
+            bencher.iter(|| clash_verge_yaml::to_string(black_box(&plain)).ok())
         });
         group.bench_function(BenchmarkId::new("runtime_serialize_plain", proxy_count), |bencher| {
             bencher.iter(|| yaml_emitter::to_runtime_config_string(black_box(&plain)).ok())
@@ -123,7 +123,7 @@ fn yaml_benchmarks(criterion: &mut Criterion) {
         });
         group.bench_function(BenchmarkId::new("bundle_reparse_serialize", proxy_count), |bencher| {
             bencher.iter(|| {
-                let parsed = serde_yaml_ng::from_str::<Value>(black_box(&plain_yaml)).ok()?;
+                let parsed = clash_verge_yaml::from_str::<Value>(black_box(&plain_yaml)).ok()?;
                 yaml_emitter::to_runtime_config_string(black_box(&parsed)).ok()
             })
         });

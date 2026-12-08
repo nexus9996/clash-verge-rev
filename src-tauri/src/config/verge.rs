@@ -592,8 +592,8 @@ mod tests {
         patched.patch_config(&template);
 
         assert_eq!(
-            serde_yaml_ng::to_value(&patched).expect("patched config serializes"),
-            serde_yaml_ng::to_value(&template).expect("template config serializes"),
+            clash_verge_yaml::to_value(&patched).expect("patched config serializes"),
+            clash_verge_yaml::to_value(&template).expect("template config serializes"),
         );
     }
 }

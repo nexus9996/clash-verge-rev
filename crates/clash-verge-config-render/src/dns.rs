@@ -1,10 +1,10 @@
 use crate::take_mapping;
 use clash_verge_logging::{Type, logging};
-use serde_yaml_ng::{Mapping, Value};
+use clash_verge_yaml::{Mapping, Value};
 
 /// fake-ip + IPv6 缺少 `fake-ip-range6` 时补默认值，否则 AAAA 无法解析（#7373）。
 fn ensure_fake_ip_range6(dns: &mut Mapping) {
-    use serde_yaml_ng::Value;
+    use clash_verge_yaml::Value;
 
     let ipv6_enabled = dns.get("ipv6").and_then(|v| v.as_bool()).unwrap_or(false);
     let is_fake_ip = dns

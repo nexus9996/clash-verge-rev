@@ -5,7 +5,7 @@ use crate::{
 };
 use anyhow::{Result, anyhow};
 use clash_verge_draft::SharedDraft;
-use serde_yaml_ng::Mapping;
+use clash_verge_yaml::Mapping;
 use std::{sync::OnceLock, time::Duration};
 use tokio::sync::{MutexGuard, mpsc, oneshot};
 
@@ -283,7 +283,7 @@ mod tests {
     use super::{PatchJob, QueuedPatch, run_patch_queue};
     use crate::config::IVerge;
     use anyhow::anyhow;
-    use serde_yaml_ng::{Mapping, Value};
+    use clash_verge_yaml::{Mapping, Value};
     use std::sync::Arc;
     use tokio::sync::{mpsc, oneshot};
 

@@ -2,7 +2,7 @@ use anyhow::{Context as _, Result, bail};
 use clash_verge_config_render::yaml_emitter;
 use clash_verge_logging::{Type, logging};
 use clash_verge_service_ipc::{RemoteProvider, RuntimeAsset, RuntimeBundle};
-use serde_yaml_ng::{Mapping, Value};
+use clash_verge_yaml::{Mapping, Value};
 use sha2::{Digest as _, Sha256};
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Component, Path, PathBuf, Prefix};
@@ -53,7 +53,7 @@ pub async fn collect_runtime_bundle(config_file: &Path, core_path: &Path) -> Res
         .await
         .with_context(|| format!("failed to read runtime config {config_file:?}"))?;
     let config: Value =
-        serde_yaml_ng::from_str(&yaml).with_context(|| format!("failed to parse runtime config {config_file:?}"))?;
+        clash_verge_yaml::from_str(&yaml).with_context(|| format!("failed to parse runtime config {config_file:?}"))?;
     let config_root = config_file
         .parent()
         .ok_or_else(|| anyhow::anyhow!("runtime config has no parent directory"))?
@@ -540,11 +540,11 @@ mod tests {
     async fn in_memory_bundle_matches_the_file_bundle() -> anyhow::Result<()> {
         let root = std::env::temp_dir().join(format!("clash-verge-memory-bundle-{}", std::process::id()));
         std::fs::create_dir_all(&root)?;
-        let config: serde_yaml_ng::Mapping = serde_yaml_ng::from_str(
+        let config: clash_verge_yaml::Mapping = clash_verge_yaml::from_str(
             "proxy-providers:\n  Alpha:\n    type: http\n    url: https://one.example/alpha.yaml\n    path: ./providers/alpha.yaml\n",
         )?;
         let file = root.join("config.yaml");
-        let yaml = serde_yaml_ng::to_string(&config)?;
+        let yaml = clash_verge_yaml::to_string(&config)?;
         std::fs::write(&file, &yaml)?;
         let core = root.join("mihomo");
 
@@ -560,9 +560,10 @@ mod tests {
     async fn validated_yaml_is_reused_when_no_provider_path_changes() -> anyhow::Result<()> {
         let root = std::env::temp_dir().join(format!("clash-verge-yaml-reuse-{}", std::process::id()));
         std::fs::create_dir_all(&root)?;
-        let config: serde_yaml_ng::Mapping =
-            serde_yaml_ng::from_str("mixed-port: 7897\nproxies:\n  - {name: one, type: ss}\nrules:\n  - MATCH,one\n")?;
-        let yaml = serde_yaml_ng::to_string(&config)?;
+        let config: clash_verge_yaml::Mapping = clash_verge_yaml::from_str(
+            "mixed-port: 7897\nproxies:\n  - {name: one, type: ss}\nrules:\n  - MATCH,one\n",
+        )?;
+        let yaml = clash_verge_yaml::to_string(&config)?;
         let core = root.join("mihomo");
 
         let from_memory = collect_runtime_bundle_from_config(config, &root, &core, Some(&yaml))?;
@@ -576,11 +577,11 @@ mod tests {
     fn read_only_remote_provider_readback_matches_the_bundle() -> anyhow::Result<()> {
         let root = std::env::temp_dir().join(format!("clash-verge-remote-readback-{}", std::process::id()));
         std::fs::create_dir_all(&root)?;
-        let config: serde_yaml_ng::Mapping = serde_yaml_ng::from_str(
+        let config: clash_verge_yaml::Mapping = clash_verge_yaml::from_str(
             "proxy-providers:\n  Alpha:\n    type: http\n    url: https://one.example/alpha.yaml\n    path: ./providers/alpha.yaml\n  Beta:\n    type: http\n    url: https://two.example/beta.yaml\n    path: providers/beta.yaml\n",
         )?;
         let root = std::fs::canonicalize(root)?;
-        let expected = collect_runtime_parts(serde_yaml_ng::Value::Mapping(config.clone()), &root)?.remote_providers;
+        let expected = collect_runtime_parts(clash_verge_yaml::Value::Mapping(config.clone()), &root)?.remote_providers;
 
         assert_eq!(remote_providers_of(&config, &root)?, expected);
         std::fs::remove_dir_all(root)?;
@@ -592,11 +593,11 @@ mod tests {
         let root = std::env::temp_dir().join(format!("clash-verge-geo-provider-{}", std::process::id()));
         std::fs::create_dir_all(&root)?;
         let root = std::fs::canonicalize(root)?;
-        let config: serde_yaml_ng::Mapping = serde_yaml_ng::from_str(
+        let config: clash_verge_yaml::Mapping = clash_verge_yaml::from_str(
             "proxy-providers:\n  Geo:\n    type: http\n    url: https://example.com/geoip.dat\n    path: geoip.dat\n",
         )?;
 
-        let expected = collect_runtime_parts(serde_yaml_ng::Value::Mapping(config.clone()), &root)?.remote_providers;
+        let expected = collect_runtime_parts(clash_verge_yaml::Value::Mapping(config.clone()), &root)?.remote_providers;
         assert_eq!(expected.len(), 1);
         assert_eq!(remote_providers_of(&config, &root)?, expected);
 
@@ -608,20 +609,20 @@ mod tests {
     async fn conflicting_sources_get_separate_paths_in_config_bundle_and_readback() -> anyhow::Result<()> {
         let root = std::env::temp_dir().join(format!("clash-verge-provider-paths-{}", std::process::id()));
         std::fs::create_dir_all(&root)?;
-        let mut config: serde_yaml_ng::Mapping = serde_yaml_ng::from_str(
+        let mut config: clash_verge_yaml::Mapping = clash_verge_yaml::from_str(
             "rule-providers:\n  AppleDev:\n    type: http\n    url: https://one.example/AppleDev.yaml\n    path: ./providers/rule/AppleDev.yaml\n  mirror:\n    type: http\n    url: https://two.example/AppleDev.yaml\n    path: providers/rule/AppleDev.yaml\n",
         )?;
         let original = config.clone();
         let root = std::fs::canonicalize(root)?;
         let mut reordered = config.clone();
-        reordered["rule-providers"] = serde_yaml_ng::from_str(&format!(
+        reordered["rule-providers"] = clash_verge_yaml::from_str(&format!(
             "mirror:\n  type: http\n  url: https://two.example/AppleDev.yaml\n  path: {}\nAppleDev:\n  type: http\n  url: https://one.example/AppleDev.yaml\n  path: providers/rule/AppleDev.yaml\n",
             root.join("providers/rule/AppleDev.yaml").display(),
         ))?;
 
         resolve_provider_path_conflicts(&mut config, &root)?;
         let config_file = root.join("config.yaml");
-        std::fs::write(&config_file, serde_yaml_ng::to_string(&config)?)?;
+        std::fs::write(&config_file, clash_verge_yaml::to_string(&config)?)?;
         let bundle = collect_runtime_bundle(&config_file, &root.join("mihomo")).await?;
         let paths = &config["rule-providers"];
         assert_ne!(paths["AppleDev"]["path"], paths["mirror"]["path"]);
@@ -637,7 +638,10 @@ mod tests {
             "resolving an already generated config must be idempotent"
         );
 
-        assert_eq!(serde_yaml_ng::from_str::<serde_yaml_ng::Mapping>(&bundle.yaml)?, config);
+        assert_eq!(
+            clash_verge_yaml::from_str::<clash_verge_yaml::Mapping>(&bundle.yaml)?,
+            config
+        );
         let readback = remote_providers_of(&config, &root)?;
         assert_eq!(bundle.remote_providers.len(), 2);
         for declared in readback {
@@ -658,14 +662,14 @@ mod tests {
     #[test]
     fn allocated_provider_paths_do_not_claim_another_declared_path() -> anyhow::Result<()> {
         let root = std::env::temp_dir();
-        let original: serde_yaml_ng::Mapping = serde_yaml_ng::from_str(
+        let original: clash_verge_yaml::Mapping = clash_verge_yaml::from_str(
             "proxy-providers:\n  a:\n    type: http\n    url: https://one.example/p.yaml\n    path: ./providers/shared.yaml\nrule-providers:\n  b:\n    type: http\n    url: https://two.example/r.yaml\n    path: ./providers/shared.yaml\n",
         )?;
         let mut config = original.clone();
         resolve_provider_path_conflicts(&mut config, &root)?;
         let allocated = config["proxy-providers"]["a"]["path"].clone();
         let mut config = original;
-        config["rule-providers"]["reserved"] = serde_yaml_ng::from_str("type: file\npath: placeholder")?;
+        config["rule-providers"]["reserved"] = clash_verge_yaml::from_str("type: file\npath: placeholder")?;
         config["rule-providers"]["reserved"]["path"] = allocated.clone();
         resolve_provider_path_conflicts(&mut config, &root)?;
         assert_ne!(config["proxy-providers"]["a"]["path"], allocated);
@@ -679,7 +683,7 @@ mod tests {
 
     #[test]
     fn provider_path_resolution_leaves_shared_sources_and_local_files_unchanged() -> anyhow::Result<()> {
-        let mut config: serde_yaml_ng::Mapping = serde_yaml_ng::from_str(
+        let mut config: clash_verge_yaml::Mapping = clash_verge_yaml::from_str(
             "rule-providers:\n  a:\n    type: http\n    url: https://one.example/r.yaml\n    path: ./rules/shared.yaml\n  b:\n    type: http\n    url: https://one.example/r.yaml\n    path: ./rules/shared.yaml\n  local:\n    type: file\n    path: ./rules/local.yaml\n  remote:\n    type: http\n    url: https://two.example/r.yaml\n    path: ./rules/local.yaml\n  mirror:\n    type: http\n    url: https://three.example/r.yaml\n    path: ./rules/local.yaml\n",
         )?;
         let original = config.clone();
@@ -710,7 +714,7 @@ mod tests {
 
         let bundle = collect_runtime_bundle(&config, &core).await?;
 
-        let bundled_config: serde_yaml_ng::Value = serde_yaml_ng::from_str(&bundle.yaml)?;
+        let bundled_config: clash_verge_yaml::Value = clash_verge_yaml::from_str(&bundle.yaml)?;
         assert_eq!(
             bundled_config["proxy-providers"]["local"]["path"].as_str(),
             Some("providers/local.yaml")
@@ -814,7 +818,7 @@ mod tests {
             "only the provider that could be classified is declared"
         );
         assert_eq!(bundle.remote_providers[0].destination, "rules/g.yaml");
-        let reserialized: serde_yaml_ng::Value = serde_yaml_ng::from_str(&bundle.yaml)?;
+        let reserialized: clash_verge_yaml::Value = clash_verge_yaml::from_str(&bundle.yaml)?;
         assert_eq!(
             reserialized["rule-providers"]["nourl"]["path"].as_str(),
             Some("./rules/nourl.yaml"),

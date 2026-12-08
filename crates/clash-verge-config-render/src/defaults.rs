@@ -1,7 +1,7 @@
 use crate::field::use_lowercase;
 use crate::take_mapping;
 use clash_verge_logging::{Type, logging};
-use serde_yaml_ng::{Mapping, Value};
+use clash_verge_yaml::{Mapping, Value};
 use std::collections::HashSet;
 
 /// Applies the app's tun overrides field by field so unset switches keep the profile's values.

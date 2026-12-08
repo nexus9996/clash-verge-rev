@@ -3,8 +3,8 @@ use crate::utils::dirs::{path_to_str, sidecar_ipc_path};
 use crate::utils::{dirs, help};
 use anyhow::Result;
 use clash_verge_logging::{Type, logging};
+use clash_verge_yaml::{Mapping, Value};
 use serde::{Deserialize, Serialize};
-use serde_yaml_ng::{Mapping, Value};
 use std::{
     borrow::Cow,
     net::{IpAddr, Ipv4Addr, SocketAddr},

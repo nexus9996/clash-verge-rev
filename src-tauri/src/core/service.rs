@@ -31,8 +31,8 @@ use clash_verge_service_ipc::{
 };
 use clash_verge_task::scheduled_task::{self, Mailbox, Next, ScheduledTask};
 use clash_verge_task::watch_task;
+use clash_verge_yaml::Mapping;
 use parking_lot::Mutex;
-use serde_yaml_ng::Mapping;
 use std::{
     collections::HashMap,
     future::Future,

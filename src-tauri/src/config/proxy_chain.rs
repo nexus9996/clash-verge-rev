@@ -1,5 +1,5 @@
 use anyhow::{Result, bail};
-use serde_yaml_ng::{Mapping, Value};
+use clash_verge_yaml::{Mapping, Value};
 use std::collections::HashSet;
 use tristr::alias::String;
 
@@ -66,17 +66,17 @@ pub fn apply_proxy_chain(config: &mut Mapping, chain: &[String]) -> Result<()> {
 mod tests {
     use super::apply_proxy_chain;
 
-    fn parse(yaml: &str) -> serde_yaml_ng::Mapping {
-        serde_yaml_ng::from_str(yaml).expect("valid yaml")
+    fn parse(yaml: &str) -> clash_verge_yaml::Mapping {
+        clash_verge_yaml::from_str(yaml).expect("valid yaml")
     }
 
-    fn names<'a>(config: &'a serde_yaml_ng::Mapping, node: &str) -> Option<Option<&'a str>> {
+    fn names<'a>(config: &'a clash_verge_yaml::Mapping, node: &str) -> Option<Option<&'a str>> {
         config
             .get("proxies")
-            .and_then(serde_yaml_ng::Value::as_sequence)?
+            .and_then(clash_verge_yaml::Value::as_sequence)?
             .iter()
-            .find(|proxy| proxy.get("name").and_then(serde_yaml_ng::Value::as_str) == Some(node))
-            .map(|proxy| proxy.get("dialer-proxy").and_then(serde_yaml_ng::Value::as_str))
+            .find(|proxy| proxy.get("name").and_then(clash_verge_yaml::Value::as_str) == Some(node))
+            .map(|proxy| proxy.get("dialer-proxy").and_then(clash_verge_yaml::Value::as_str))
     }
 
     #[test]

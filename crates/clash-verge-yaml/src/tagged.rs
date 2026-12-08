@@ -7,7 +7,7 @@
 #![allow(clippy::panic, reason = "Tag::new mirrors serde_yaml_ng's empty-tag panic")]
 
 use crate::Value;
-use serde::ser::SerializeMap as _;
+use serde::ser::SerializeTupleStruct as _;
 use serde::ser::{Serialize, Serializer};
 use std::cmp::Ordering;
 use std::fmt;
@@ -106,8 +106,9 @@ pub struct TaggedValue {
 
 impl Serialize for TaggedValue {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut map = serializer.serialize_map(Some(1))?;
-        map.serialize_entry(&self.tag.to_string(), &self.value)?;
-        map.end()
+        let mut tuple = serializer.serialize_tuple_struct("__yaml_tagged", 2)?;
+        tuple.serialize_field(&self.tag.to_string())?;
+        tuple.serialize_field(&self.value)?;
+        tuple.end()
     }
 }

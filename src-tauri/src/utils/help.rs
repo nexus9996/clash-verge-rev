@@ -2,9 +2,9 @@ use crate::core::notify::NoticeStatus;
 use crate::{config::with_encryption, process::AsyncHandler};
 use anyhow::{Context as _, Result, anyhow, bail};
 use clash_verge_logging::{Type, logging};
+use clash_verge_yaml::{Mapping, Value};
 use nanoid::nanoid;
 use serde::{Serialize, de::DeserializeOwned};
-use serde_yaml_ng::{Mapping, Value};
 use std::{
     collections::VecDeque,
     hash::{DefaultHasher, Hash as _, Hasher as _},
@@ -29,7 +29,7 @@ static MAPPING_CACHE: LazyLock<parking_lot::Mutex<VecDeque<CachedMapping>>> =
 pub async fn read_yaml<T: DeserializeOwned>(path: &Path) -> Result<T> {
     let yaml_str = read_text(path, "YAML file").await?;
 
-    with_encryption(|| async { serde_yaml_ng::from_str::<T>(&yaml_str) })
+    with_encryption(|| async { clash_verge_yaml::from_str::<T>(&yaml_str) })
         .await
         .with_context(|| format!("failed to parse YAML file {}", path.display()))
 }
@@ -134,12 +134,12 @@ fn parse_mapping(yaml_str: String, path: PathBuf) -> Result<Mapping> {
 }
 
 /// A float like `1234e123` loses its hex text, so retry with short-ids quoted and keep that only if nothing else changed.
-fn parse_short_id_text(yaml: &str, path: &Path) -> serde_yaml_ng::Result<Value> {
-    let value = serde_yaml_ng::from_str::<Value>(yaml)?;
+fn parse_short_id_text(yaml: &str, path: &Path) -> clash_verge_yaml::Result<Value> {
+    let value = clash_verge_yaml::from_str::<Value>(yaml)?;
     if !has_numeric_short_id(&value) {
         return Ok(value);
     }
-    match serde_yaml_ng::from_str::<Value>(&quote_short_ids(yaml)) {
+    match clash_verge_yaml::from_str::<Value>(&quote_short_ids(yaml)) {
         Ok(quoted) if same_except_short_id(&value, &quoted) => Ok(quoted),
         _ => {
             logging!(warn, Type::Config, "kept numeric short-id in {}", path.display());
@@ -202,7 +202,7 @@ fn is_short_id(key: &Value) -> bool {
 }
 
 pub async fn save_yaml<T: Serialize + Sync>(path: &Path, data: &T, prefix: Option<&str>) -> Result<()> {
-    let data_str = with_encryption(|| async { serde_yaml_ng::to_string(data) }).await?;
+    let data_str = with_encryption(|| async { clash_verge_yaml::to_string(data) }).await?;
 
     save_yaml_str(path, &data_str, prefix).await
 }
@@ -477,7 +477,7 @@ pub fn snapshot_path(original_path: &Path) -> Result<PathBuf> {
 #[allow(clippy::expect_used, reason = "tests assert by panicking")]
 mod tests {
     use super::{parse_mapping, parse_short_id_text};
-    use serde_yaml_ng::Value;
+    use clash_verge_yaml::Value;
     use std::path::{Path, PathBuf};
 
     #[test]
@@ -490,9 +490,15 @@ proxies:
   - {name: b, reality-opts: {public-key: k, short-id: 0e5}}
 ";
         let mapping = parse_mapping(profile.into(), PathBuf::from("profile.yaml")).expect("profile should parse");
-        let output = serde_yaml_ng::to_string(&mapping).expect("mapping should serialize");
-        assert!(output.contains("short-id: '1234e123'"), "{output}");
-        assert!(output.contains("short-id: '0e5'"), "{output}");
+        let output = clash_verge_yaml::to_string(&mapping).expect("mapping should serialize");
+        assert!(
+            output.contains("short-id: '1234e123'") || output.contains("short-id: \"1234e123\""),
+            "{output}"
+        );
+        assert!(
+            output.contains("short-id: '0e5'") || output.contains("short-id: \"0e5\""),
+            "{output}"
+        );
     }
 
     #[test]
@@ -505,7 +511,7 @@ proxies:
 note: |
   short-id: 1234e123
 ";
-        let today = serde_yaml_ng::from_str::<Value>(profile).expect("profile should parse");
+        let today = clash_verge_yaml::from_str::<Value>(profile).expect("profile should parse");
         let value = parse_short_id_text(profile, Path::new("profile.yaml")).expect("profile should parse");
         assert_eq!(value, today);
     }

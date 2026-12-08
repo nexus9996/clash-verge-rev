@@ -1,7 +1,7 @@
 #![allow(clippy::excessive_nesting, reason = "kept verbatim from the profile sequence merge")]
 
+use clash_verge_yaml::{Mapping, Sequence, Value};
 use serde::{Deserialize, Deserializer, Serialize, de};
-use serde_yaml_ng::{Mapping, Sequence, Value};
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
@@ -50,14 +50,14 @@ where
         .collect()
 }
 
-fn parse_merged_yaml(yaml: &str) -> serde_yaml_ng::Result<Value> {
-    let mut value = Value::Mapping(serde_yaml_ng::from_str(yaml)?);
+fn parse_merged_yaml(yaml: &str) -> clash_verge_yaml::Result<Value> {
+    let mut value = Value::Mapping(clash_verge_yaml::from_str(yaml)?);
     value.apply_merge()?;
     Ok(value)
 }
 
-pub fn parse_groups_override(yaml: &str) -> serde_yaml_ng::Result<SeqMap> {
-    let mut seq: SeqMap = serde_yaml_ng::from_str(yaml)?;
+pub fn parse_groups_override(yaml: &str) -> clash_verge_yaml::Result<SeqMap> {
+    let mut seq: SeqMap = clash_verge_yaml::from_str(yaml)?;
     for group in seq.prepend.iter_mut().chain(&mut seq.append) {
         group.apply_merge()?;
     }
@@ -103,7 +103,7 @@ fn normalize_group_members(groups: &mut Sequence) {
     }
 }
 
-pub fn groups_editor_subscription(yaml: &str) -> serde_yaml_ng::Result<Mapping> {
+pub fn groups_editor_subscription(yaml: &str) -> clash_verge_yaml::Result<Mapping> {
     let mut config = parse_merged_yaml(yaml)?;
     let mut editor = Mapping::new();
     if let Some(config) = config.as_mapping_mut() {
@@ -128,7 +128,7 @@ pub fn groups_editor_subscription(yaml: &str) -> serde_yaml_ng::Result<Mapping> 
     Ok(editor)
 }
 
-pub fn groups_editor_override(yaml: &str) -> serde_yaml_ng::Result<SeqMap> {
+pub fn groups_editor_override(yaml: &str) -> clash_verge_yaml::Result<SeqMap> {
     let mut seq = if yaml.trim().is_empty() {
         SeqMap::default()
     } else {
@@ -154,7 +154,10 @@ fn sort_fallback_members(members: &mut [Value], order: &[String]) {
     });
 }
 
-pub fn reconcile_groups_override(overrides: &str, subscription: &str) -> Result<Option<String>, serde_yaml_ng::Error> {
+pub fn reconcile_groups_override(
+    overrides: &str,
+    subscription: &str,
+) -> Result<Option<String>, clash_verge_yaml::Error> {
     // Existing overrides that the enhancement loader cannot read remain editable.
     let Ok(mut seq) = parse_groups_override(overrides) else {
         return Ok(None);
@@ -190,9 +193,9 @@ pub fn reconcile_groups_override(overrides: &str, subscription: &str) -> Result<
         return Ok(None);
     }
 
-    let mut mapping: Mapping = serde_yaml_ng::from_str(overrides)?;
-    mapping.insert("fallback-order".into(), serde_yaml_ng::to_value(seq.fallback_order)?);
-    serde_yaml_ng::to_string(&mapping).map(Some)
+    let mut mapping: Mapping = clash_verge_yaml::from_str(overrides)?;
+    mapping.insert("fallback-order".into(), clash_verge_yaml::to_value(seq.fallback_order)?);
+    clash_verge_yaml::to_string(&mapping).map(Some)
 }
 
 pub fn use_seq(seq: SeqMap, mut config: Mapping, field: &str) -> Mapping {
@@ -341,12 +344,12 @@ pub fn use_seq(seq: SeqMap, mut config: Mapping, field: &str) -> Mapping {
 mod tests {
     use super::*;
     #[allow(unused_imports, reason = "test helpers are only used by some cases")]
-    use serde_yaml_ng::Value;
+    use clash_verge_yaml::Value;
 
     #[test]
     #[allow(clippy::expect_used, reason = "tests assert by panicking")]
     fn an_override_file_may_omit_lists() {
-        let seq: SeqMap = serde_yaml_ng::from_str("append:\n  - {name: extra}\n").expect("partial override");
+        let seq: SeqMap = clash_verge_yaml::from_str("append:\n  - {name: extra}\n").expect("partial override");
 
         assert!(seq.prepend.is_empty());
         assert!(seq.delete.is_empty());
@@ -356,7 +359,7 @@ mod tests {
     #[test]
     #[allow(clippy::expect_used, reason = "tests assert by panicking")]
     fn test_custom_proxy_group_choices_survive_subscription_update() {
-        let config: Mapping = serde_yaml_ng::from_str(
+        let config: Mapping = clash_verge_yaml::from_str(
             r"
 proxies:
 - {name: original, type: http, server: 127.0.0.1, port: 8080}
@@ -380,16 +383,16 @@ groups:
 ";
         for profile in [
             config.clone(),
-            serde_yaml_ng::from_str(
-                &serde_yaml_ng::to_string(&config)
+            clash_verge_yaml::from_str(
+                &clash_verge_yaml::to_string(&config)
                     .expect("serialize profile")
                     .replace("original", "updated"),
             )
             .expect("updated subscription"),
         ] {
             let original = profile["proxy-groups"][1]["proxies"][0].clone();
-            let seq: SeqMap = serde_yaml_ng::from_str(override_yaml).expect("saved proxy override");
-            let seq = serde_yaml_ng::from_str(&serde_yaml_ng::to_string(&seq).expect("save override"))
+            let seq: SeqMap = clash_verge_yaml::from_str(override_yaml).expect("saved proxy override");
+            let seq = clash_verge_yaml::from_str(&clash_verge_yaml::to_string(&seq).expect("save override"))
                 .expect("reload override");
             let result = use_seq(seq, profile, "proxies");
             assert_eq!(
@@ -430,7 +433,7 @@ proxy-groups:
   proxies:
     - "proxy1"
 "#;
-        let mut config: Mapping = serde_yaml_ng::from_str(config_str).expect("Failed to parse test config YAML");
+        let mut config: Mapping = clash_verge_yaml::from_str(config_str).expect("Failed to parse test config YAML");
 
         let seq = SeqMap {
             prepend: Sequence::new(),
@@ -505,9 +508,9 @@ proxy-groups:
   proxies:
     - "proxy1"
 "#;
-        let mut config: Mapping = serde_yaml_ng::from_str(config_str).expect("Failed to parse test config YAML");
+        let mut config: Mapping = clash_verge_yaml::from_str(config_str).expect("Failed to parse test config YAML");
 
-        let prepend: Sequence = serde_yaml_ng::from_str(
+        let prepend: Sequence = clash_verge_yaml::from_str(
             r#"
 - name: "proxy3"
   type: "ss"
@@ -515,7 +518,7 @@ proxy-groups:
         )
         .expect("Failed to parse prepend proxies");
 
-        let append: Sequence = serde_yaml_ng::from_str(
+        let append: Sequence = clash_verge_yaml::from_str(
             r#"
 - name: "proxy4"
   type: "vmess"
@@ -567,7 +570,7 @@ proxies:
   type: "ss"
 proxy-groups: "invalid"
 "#;
-        let mut config: Mapping = serde_yaml_ng::from_str(config_str).expect("Failed to parse test config YAML");
+        let mut config: Mapping = clash_verge_yaml::from_str(config_str).expect("Failed to parse test config YAML");
 
         let seq = SeqMap {
             prepend: Sequence::new(),
@@ -609,12 +612,12 @@ fallback-order:
             if let Some(updated) = updated {
                 overrides = updated;
             }
-            let seq: SeqMap = serde_yaml_ng::from_str(&overrides).expect("failed to reload group overrides");
+            let seq: SeqMap = clash_verge_yaml::from_str(&overrides).expect("failed to reload group overrides");
             assert_eq!(seq.fallback_order["Subscription"], expected);
             assert_eq!(seq.fallback_order["Local"], ["C", "A"]);
             assert_eq!(seq.fallback_order["Selector"], ["C", "A"]);
 
-            let config = serde_yaml_ng::from_str(&subscription).expect("failed to parse subscription");
+            let config = clash_verge_yaml::from_str(&subscription).expect("failed to parse subscription");
             let config = use_seq(seq, config, "proxy-groups");
             let groups = config["proxy-groups"].as_sequence().expect("expected proxy groups");
             let names = |group: &Value| {

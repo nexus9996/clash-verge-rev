@@ -1,6 +1,6 @@
 use anyhow::{Context as _, bail, ensure};
 use clash_verge_logging::{Type, logging};
-use serde_yaml_ng::{Mapping, Value};
+use clash_verge_yaml::{Mapping, Value};
 use std::{
     io::Read as _,
     os::unix::process::CommandExt as _,
@@ -167,7 +167,7 @@ mod tests {
     fn public_dns_follows_tun_and_dns_for_both_modes() {
         for mode in ["fake-ip", "redir-host"] {
             for (tun_enabled, dns_enabled) in [(true, true), (true, false), (false, true), (false, false)] {
-                let config: serde_yaml_ng::Mapping = serde_yaml_ng::from_str(&format!(
+                let config: clash_verge_yaml::Mapping = clash_verge_yaml::from_str(&format!(
                     "tun:\n  enable: {tun_enabled}\ndns:\n  enable: {dns_enabled}\n  enhanced-mode: {mode}\n"
                 ))
                 .expect("valid DNS configuration");

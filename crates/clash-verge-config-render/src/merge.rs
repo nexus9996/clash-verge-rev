@@ -1,5 +1,5 @@
 use crate::field::use_lowercase;
-use serde_yaml_ng::{self, Mapping, Value};
+use clash_verge_yaml::{self, Mapping, Value};
 
 fn deep_merge(a: &mut Value, b: Value) {
     match (a, b) {
@@ -76,19 +76,19 @@ fn test_merge() -> anyhow::Result<()> {
       old.example: 192.0.2.1
   ";
 
-    let merge = serde_yaml_ng::from_str::<Mapping>(merge)?;
-    let config = serde_yaml_ng::from_str::<Mapping>(config)?;
+    let merge = clash_verge_yaml::from_str::<Mapping>(merge)?;
+    let config = clash_verge_yaml::from_str::<Mapping>(config)?;
 
     let result = use_merge(merge.clone(), config);
     assert_eq!(result["dns"]["nameserver-policy"], merge["dns"]["nameserver-policy"]);
     assert_eq!(result["dns"]["fallback-filter"], merge["dns"]["fallback-filter"]);
     assert_eq!(result["hosts"], merge["hosts"]);
-    assert_eq!(result["dns"]["nameserver"], serde_yaml_ng::to_value(["9.9.9.9"])?);
+    assert_eq!(result["dns"]["nameserver"], clash_verge_yaml::to_value(["9.9.9.9"])?);
     assert_eq!(result["tun"]["mtu"], Value::from(1500));
     assert_eq!(result["rules"], merge["rules"]);
     assert_eq!(result["script1"], Value::from("test"));
 
-    let cleared = serde_yaml_ng::from_str::<Mapping>(
+    let cleared = clash_verge_yaml::from_str::<Mapping>(
         "dns: {enable: false, nameserver-policy: {}, fallback-filter: {}, nameserver: []}\nhosts: {}",
     )?;
     let result = use_merge(cleared.clone(), result);

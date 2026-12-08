@@ -15,8 +15,8 @@ use crate::{
 use anyhow::{Context as _, Result, ensure};
 use clash_verge_draft::{Draft, DraftTransaction};
 use clash_verge_logging::{Type, logging, logging_error};
+use clash_verge_yaml::Mapping;
 use serde::{Deserialize, Serialize};
-use serde_yaml_ng::Mapping;
 use std::net::SocketAddr;
 
 #[derive(Clone, Deserialize, Serialize, specta::Type)]

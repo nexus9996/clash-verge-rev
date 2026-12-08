@@ -4,8 +4,8 @@ use anyhow::Result;
 use clash_verge_draft::DraftTransaction;
 use clash_verge_logging::{Type, logging, logging_error};
 use clash_verge_task::scheduled_task::{self, CoalescingJob};
+use clash_verge_yaml::{Mapping, Value};
 use serde::{Deserialize, Serialize};
-use serde_yaml_ng::{Mapping, Value};
 use sha2::{Digest as _, Sha256};
 use std::sync::{
     LazyLock,
@@ -170,10 +170,10 @@ mod tests {
     use super::{DnsOverrideState, ProfileDnsSettings, dns_override_source};
     use crate::config::IVerge;
     use anyhow::Result;
-    use serde_yaml_ng::Mapping;
+    use clash_verge_yaml::Mapping;
 
     fn mapping(yaml: &str) -> Mapping {
-        serde_yaml_ng::from_str(yaml).expect("valid fixture")
+        clash_verge_yaml::from_str(yaml).expect("valid fixture")
     }
 
     #[test]
@@ -224,8 +224,8 @@ mod tests {
             .into(),
             ..IVerge::default()
         };
-        let saved = serde_yaml_ng::to_string(&confirmed)?;
-        let mut restarted: IVerge = serde_yaml_ng::from_str(&saved)?;
+        let saved = clash_verge_yaml::to_string(&confirmed)?;
+        let mut restarted: IVerge = clash_verge_yaml::from_str(&saved)?;
         let settings = restarted.dns_settings_for("one");
         let state = DnsOverrideState::new("one", source.clone(), settings.enabled, settings.confirmation);
         assert!(state.enabled);
@@ -237,7 +237,7 @@ mod tests {
                 source,
             ),
         ] {
-            let mut restarted: IVerge = serde_yaml_ng::from_str(&saved)?;
+            let mut restarted: IVerge = clash_verge_yaml::from_str(&saved)?;
             let settings = restarted.dns_settings_for("one");
             let state = DnsOverrideState::new("one", source, settings.enabled, settings.confirmation);
             assert!(!state.enabled, "a previous session must not bypass startup protection");
@@ -291,7 +291,7 @@ mod tests {
         assert!(!verge.dns_settings_for("two").enabled);
         assert!(verge.dns_settings_for("unvisited").enabled);
         assert_eq!(verge.enable_dns_settings, Some(true));
-        let restarted: IVerge = serde_yaml_ng::from_str(&serde_yaml_ng::to_string(&verge)?)?;
+        let restarted: IVerge = clash_verge_yaml::from_str(&clash_verge_yaml::to_string(&verge)?)?;
         assert!(restarted.dns_settings_for("one").enabled);
         assert!(!restarted.dns_settings_for("two").enabled);
         Ok(())

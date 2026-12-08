@@ -159,7 +159,7 @@ verge_registry! {
     enable_external_controller => [RestartCore];
 }
 
-pub(super) fn clash_effects(patch: &serde_yaml_ng::Mapping) -> EffectPlan {
+pub(super) fn clash_effects(patch: &clash_verge_yaml::Mapping) -> EffectPlan {
     use clash_verge_logging::{Type, logging};
     let mut effects = Effects::new();
     for key in patch.keys() {
@@ -352,8 +352,8 @@ mod tests {
         assert!(!mode.before_commit.contains(&Effect::TrayMenuState));
     }
 
-    fn clash_mapping(pairs: &[(&str, &str)]) -> serde_yaml_ng::Mapping {
-        let mut mapping = serde_yaml_ng::Mapping::new();
+    fn clash_mapping(pairs: &[(&str, &str)]) -> clash_verge_yaml::Mapping {
+        let mut mapping = clash_verge_yaml::Mapping::new();
         for (key, value) in pairs {
             mapping.insert((*key).into(), (*value).into());
         }
@@ -362,7 +362,7 @@ mod tests {
 
     #[test]
     fn clash_keys_map_to_frozen_effects() {
-        let cases: [(serde_yaml_ng::Mapping, &[Effect]); 14] = [
+        let cases: [(clash_verge_yaml::Mapping, &[Effect]); 14] = [
             (clash_mapping(&[]), &[Effect::ClashConfig]),
             (clash_mapping(&[("secret", "s")]), &[Effect::RestartCore]),
             (

@@ -1,9 +1,9 @@
 use anyhow::{Context as _, Result, anyhow, bail};
 use clash_verge_logging::{Type as LogType, logging};
+use clash_verge_yaml::{Mapping, Value};
 #[cfg(target_os = "macos")]
 use network_interface::{NetworkInterface, NetworkInterfaceConfig as _};
 use serde::{Deserialize, Serialize};
-use serde_yaml_ng::{Mapping, Value};
 use socket2::{Domain, Protocol, SockAddr, Socket, Type};
 use std::{
     io,
@@ -698,8 +698,8 @@ mod tests {
         ListenerBindScope, ListenerProbe, ListenerProbeOutcome, ListenerTransport, probe_listener,
         probe_proxy_port_change,
     };
+    use clash_verge_yaml::Mapping;
     use serde_json::json;
-    use serde_yaml_ng::Mapping;
     #[cfg(unix)]
     use socket2::{Domain, Protocol, SockAddr, Socket, Type};
     use std::net::{Ipv4Addr, TcpListener, UdpSocket};
@@ -710,7 +710,7 @@ mod tests {
     };
 
     fn mapping(yaml: &str) -> anyhow::Result<Mapping> {
-        Ok(serde_yaml_ng::from_str(yaml)?)
+        Ok(clash_verge_yaml::from_str(yaml)?)
     }
 
     /// The wildcard claim only reaches conflicts through the enumerated guards.

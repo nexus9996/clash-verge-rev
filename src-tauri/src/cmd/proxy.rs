@@ -7,7 +7,7 @@ use crate::{
         proxy_view::{GroupScope, ProxyViewBuilder, ProxyViewInput, ProxyViewV1},
     },
 };
-use serde_yaml_ng::Mapping;
+use clash_verge_yaml::Mapping;
 use std::{
     collections::{BTreeMap, HashSet},
     sync::{Mutex, OnceLock},

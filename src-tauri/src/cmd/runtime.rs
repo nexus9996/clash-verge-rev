@@ -91,10 +91,10 @@ pub async fn get_runtime_proxy_chain_config(
         .ok_or_else(|| anyhow!("failed to parse config to yaml file"))
         .stringify_err()?;
 
-    if let Some(serde_yaml_ng::Value::Sequence(proxies)) = config.get("proxies") {
+    if let Some(clash_verge_yaml::Value::Sequence(proxies)) = config.get("proxies") {
         let proxies_chain = collect_proxy_chain(proxies, &proxy_chain_exit_node).stringify_err()?;
 
-        let mut config: HashMap<String, Vec<&serde_yaml_ng::Value>> = HashMap::new();
+        let mut config: HashMap<String, Vec<&clash_verge_yaml::Value>> = HashMap::new();
 
         config.insert("proxies".into(), proxies_chain);
 
@@ -108,9 +108,9 @@ pub async fn get_runtime_proxy_chain_config(
 
 /// Follows `dialer-proxy` from the exit node to the entry node, rejecting cyclic chains.
 fn collect_proxy_chain<'a>(
-    proxies: &'a [serde_yaml_ng::Value],
+    proxies: &'a [clash_verge_yaml::Value],
     exit_node: &'a str,
-) -> anyhow::Result<Vec<&'a serde_yaml_ng::Value>> {
+) -> anyhow::Result<Vec<&'a clash_verge_yaml::Value>> {
     let mut proxy_name = Some(exit_node);
     let mut visited = HashSet::new();
     let mut proxies_chain = Vec::new();
@@ -121,21 +121,21 @@ fn collect_proxy_chain<'a>(
         }
 
         let Some(proxy) = proxies.iter().find(|proxy| {
-            proxy.get("name").and_then(serde_yaml_ng::Value::as_str) == Some(name)
+            proxy.get("name").and_then(clash_verge_yaml::Value::as_str) == Some(name)
                 && proxy.get("dialer-proxy").is_some()
         }) else {
             break;
         };
 
         proxies_chain.push(proxy);
-        proxy_name = proxy.get("dialer-proxy").and_then(serde_yaml_ng::Value::as_str);
+        proxy_name = proxy.get("dialer-proxy").and_then(clash_verge_yaml::Value::as_str);
     }
 
     if !proxies_chain.is_empty()
         && let Some(entry_proxy) = proxy_name.and_then(|name| {
             proxies
                 .iter()
-                .find(|proxy| proxy.get("name").and_then(serde_yaml_ng::Value::as_str) == Some(name))
+                .find(|proxy| proxy.get("name").and_then(clash_verge_yaml::Value::as_str) == Some(name))
         })
     {
         proxies_chain.push(entry_proxy);
@@ -150,12 +150,12 @@ fn collect_proxy_chain<'a>(
 mod tests {
     use super::{IPC_OMITTED_KEYS, RuntimeConfigView, collect_proxy_chain};
     use crate::config::runtime::IRuntime;
-    use serde_yaml_ng::{Mapping, Value};
+    use clash_verge_yaml::{Mapping, Value};
     use std::sync::Arc;
 
     #[test]
     fn proxy_chain_collection_rejects_a_self_cycle() {
-        let proxies: Vec<Value> = serde_yaml_ng::from_str("- {name: A, dialer-proxy: A}").expect("valid proxies");
+        let proxies: Vec<Value> = clash_verge_yaml::from_str("- {name: A, dialer-proxy: A}").expect("valid proxies");
 
         let error = collect_proxy_chain(&proxies, "A").expect_err("a self cycle must fail");
         assert!(error.to_string().contains("cycle"), "{error:#}");
@@ -163,8 +163,9 @@ mod tests {
 
     #[test]
     fn proxy_chain_collection_rejects_an_indirect_cycle() {
-        let proxies: Vec<Value> = serde_yaml_ng::from_str("- {name: A, dialer-proxy: B}\n- {name: B, dialer-proxy: A}")
-            .expect("valid proxies");
+        let proxies: Vec<Value> =
+            clash_verge_yaml::from_str("- {name: A, dialer-proxy: B}\n- {name: B, dialer-proxy: A}")
+                .expect("valid proxies");
 
         let error = collect_proxy_chain(&proxies, "A").expect_err("an indirect cycle must fail");
         assert!(error.to_string().contains("cycle"), "{error:#}");
@@ -173,7 +174,7 @@ mod tests {
     #[test]
     fn proxy_chain_collection_keeps_the_entry_node_first() {
         let proxies: Vec<Value> =
-            serde_yaml_ng::from_str("- {name: A, dialer-proxy: B}\n- {name: B}").expect("valid proxies");
+            clash_verge_yaml::from_str("- {name: A, dialer-proxy: B}\n- {name: B}").expect("valid proxies");
 
         let chain = collect_proxy_chain(&proxies, "A").expect("an acyclic chain is collected");
         let names: Vec<_> = chain
@@ -225,12 +226,12 @@ fn parse_proxy_chain(value: Option<crate::ipc::YamlValue>) -> CmdResult<Option<V
     let Some(value) = value else {
         return Ok(None);
     };
-    let serde_yaml_ng::Value::Sequence(seq) = value.0 else {
+    let clash_verge_yaml::Value::Sequence(seq) = value.0 else {
         return Err("proxy chain must be a list of node names".into());
     };
     let mut chain = Vec::with_capacity(seq.len());
     for item in seq {
-        let serde_yaml_ng::Value::String(name) = item else {
+        let clash_verge_yaml::Value::String(name) = item else {
             return Err("proxy chain entries must be node names".into());
         };
         chain.push(name.into());

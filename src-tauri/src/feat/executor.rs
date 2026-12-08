@@ -16,7 +16,7 @@ use crate::{
 use anyhow::Result;
 use clash_verge_draft::{Draft, DraftTransaction};
 use clash_verge_logging::{Type, logging, logging_error};
-use serde_yaml_ng::Mapping;
+use clash_verge_yaml::Mapping;
 use std::sync::Arc;
 use tokio::sync::MutexGuard;
 

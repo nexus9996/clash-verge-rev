@@ -1,5 +1,5 @@
 use crate::take_mapping;
-use serde_yaml_ng::{Mapping, Value};
+use clash_verge_yaml::{Mapping, Value};
 
 /// App-owned control-plane keys; DNS settings are captured separately.
 const CONTROL_PLANE_KEYS: &[&str] = &[
@@ -334,7 +334,7 @@ mod gui_tun_field_tests {
     use super::{Mapping, Value, enforce_tun, gui_tun_keys, snapshot_tun};
 
     fn mapping(yaml: &str) -> Mapping {
-        serde_yaml_ng::from_str(yaml).expect("test config should be valid")
+        clash_verge_yaml::from_str(yaml).expect("test config should be valid")
     }
 
     fn tun_mapping(config: &Mapping) -> &Mapping {

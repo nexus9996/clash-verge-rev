@@ -410,3 +410,69 @@ impl sealed::Sealed for String {}
 impl sealed::Sealed for &Value {}
 impl sealed::Sealed for &str {}
 impl sealed::Sealed for &String {}
+
+impl<I: MappingIndex> std::ops::Index<I> for Mapping {
+    type Output = Value;
+
+    fn index(&self, index: I) -> &Self::Output {
+        match index.index_into(self) {
+            Some(value) => value,
+            None => panic!("no entry found for key"),
+        }
+    }
+}
+
+impl<I: MappingIndex> std::ops::IndexMut<I> for Mapping {
+    fn index_mut(&mut self, index: I) -> &mut Self::Output {
+        match index.index_into_mut(self) {
+            Some(value) => value,
+            None => panic!("no entry found for key"),
+        }
+    }
+}
+
+impl Index for &&str {
+    fn index_into<'v>(&self, value: &'v Value) -> Option<&'v Value> {
+        <&str as Index>::index_into(*self, value)
+    }
+
+    fn index_into_mut<'v>(&self, value: &'v mut Value) -> Option<&'v mut Value> {
+        <&str as Index>::index_into_mut(*self, value)
+    }
+
+    fn index_or_insert<'v>(&self, value: &'v mut Value) -> &'v mut Value {
+        <&str as Index>::index_or_insert(*self, value)
+    }
+}
+
+impl MappingIndex for &&str {
+    fn is_key_into(&self, mapping: &Mapping) -> bool {
+        <&str as MappingIndex>::is_key_into(*self, mapping)
+    }
+
+    fn index_into<'a>(&self, mapping: &'a Mapping) -> Option<&'a Value> {
+        <&str as MappingIndex>::index_into(*self, mapping)
+    }
+
+    fn index_into_mut<'a>(&self, mapping: &'a mut Mapping) -> Option<&'a mut Value> {
+        <&str as MappingIndex>::index_into_mut(*self, mapping)
+    }
+
+    fn swap_remove_from(&self, mapping: &mut Mapping) -> Option<Value> {
+        <&str as MappingIndex>::swap_remove_from(*self, mapping)
+    }
+
+    fn swap_remove_entry_from(&self, mapping: &mut Mapping) -> Option<(Value, Value)> {
+        <&str as MappingIndex>::swap_remove_entry_from(*self, mapping)
+    }
+
+    fn shift_remove_from(&self, mapping: &mut Mapping) -> Option<Value> {
+        <&str as MappingIndex>::shift_remove_from(*self, mapping)
+    }
+
+    fn shift_remove_entry_from(&self, mapping: &mut Mapping) -> Option<(Value, Value)> {
+        <&str as MappingIndex>::shift_remove_entry_from(*self, mapping)
+    }
+}
+
+impl sealed::Sealed for &&str {}

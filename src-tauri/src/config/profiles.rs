@@ -22,8 +22,8 @@ use clash_verge_profile::selected_nodes::{
 pub use clash_verge_profile::{IProfilePreview, IProfiles};
 use clash_verge_subscription::normalize_profile_home_url;
 use clash_verge_task::retry::{RetryError, RetryPolicy, retry, retry_with_state};
+use clash_verge_yaml::Mapping;
 use futures::FutureExt as _;
-use serde_yaml_ng::Mapping;
 use std::num::NonZeroUsize;
 use std::{
     collections::HashMap,

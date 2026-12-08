@@ -14,7 +14,7 @@ use anyhow::{Result, anyhow};
 use clash_verge_draft::{DraftTransaction, SharedDraft};
 use clash_verge_logging::{Type, logging};
 use clash_verge_service_ipc::{RuntimeBundle, StageRuntimeOutcome};
-use serde_yaml_ng::Mapping;
+use clash_verge_yaml::Mapping;
 use std::{
     collections::HashSet,
     hash::{DefaultHasher, Hasher as _},

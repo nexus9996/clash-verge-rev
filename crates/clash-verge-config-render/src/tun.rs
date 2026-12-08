@@ -1,4 +1,4 @@
-use serde_yaml_ng::{Mapping, Value};
+use clash_verge_yaml::{Mapping, Value};
 
 /// Default MTU applied to the tun device when the profile does not set one.
 pub const DEFAULT_MTU: u16 = 1500;

@@ -6,7 +6,7 @@ use crate::field::{use_keys, use_sort};
 use crate::merge::use_merge;
 use crate::seq::use_seq;
 use crate::tun::{DEFAULT_MTU, use_tun};
-use serde_yaml_ng::{Mapping, Value};
+use clash_verge_yaml::{Mapping, Value};
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::sync::Arc;
@@ -483,8 +483,8 @@ mod tests {
         }
     }
 
-    fn mapping(yaml: &str) -> serde_yaml_ng::Mapping {
-        serde_yaml_ng::from_str(yaml).expect("test config should be valid")
+    fn mapping(yaml: &str) -> clash_verge_yaml::Mapping {
+        clash_verge_yaml::from_str(yaml).expect("test config should be valid")
     }
 
     #[tokio::test]
@@ -567,7 +567,7 @@ mod tests {
             assert_eq!(result["dns"]["nameserver-policy"], source["dns"]["nameserver-policy"]);
             assert_eq!(result["hosts"], source["hosts"]);
             assert_eq!(result["dns"]["nameserver"], source["dns"]["nameserver"]);
-            assert_eq!(result["dns"]["ipv6"], serde_yaml_ng::Value::from(enabled));
+            assert_eq!(result["dns"]["ipv6"], clash_verge_yaml::Value::from(enabled));
             for key in ["proxy-server-nameserver", "fallback", "listen"] {
                 assert_eq!(result["dns"][key], manual["dns"][key]);
             }
@@ -654,7 +654,7 @@ mod tests {
             config, exists_keys, ..
         } = state;
 
-        let string_value = |key| config.get(key).and_then(serde_yaml_ng::Value::as_str);
+        let string_value = |key| config.get(key).and_then(clash_verge_yaml::Value::as_str);
         assert_eq!(string_value("global-merge-wins"), Some("global-merge"));
         assert_eq!(string_value("global-script-wins"), Some("global-script"));
         assert_eq!(string_value("profile-merge-wins"), Some("profile-merge"));
@@ -663,7 +663,7 @@ mod tests {
             config
                 .get("nested")
                 .and_then(|value| value.get("winner"))
-                .and_then(serde_yaml_ng::Value::as_str),
+                .and_then(clash_verge_yaml::Value::as_str),
             Some("profile-script")
         );
         assert!(!exists_keys.contains(&"application-only".into()));
@@ -690,35 +690,38 @@ mod tests {
 
         let result = enforce_control_plane(hijacked, snapshot);
 
-        let as_str = |key| result.get(key).and_then(serde_yaml_ng::Value::as_str);
+        let as_str = |key| result.get(key).and_then(clash_verge_yaml::Value::as_str);
         assert_eq!(as_str("external-controller"), Some(""));
         assert_eq!(
-            result.get("mixed-port").and_then(serde_yaml_ng::Value::as_u64),
+            result.get("mixed-port").and_then(clash_verge_yaml::Value::as_u64),
             Some(7890)
         );
         assert_eq!(
-            result.get("socks-port").and_then(serde_yaml_ng::Value::as_u64),
+            result.get("socks-port").and_then(clash_verge_yaml::Value::as_u64),
             Some(7891)
         );
         assert_eq!(
             result
                 .get("external-controller-cors")
                 .and_then(|value| value.get("allow-origins"))
-                .and_then(serde_yaml_ng::Value::as_sequence)
+                .and_then(clash_verge_yaml::Value::as_sequence)
                 .and_then(|seq| seq.first())
-                .and_then(serde_yaml_ng::Value::as_str),
+                .and_then(clash_verge_yaml::Value::as_str),
             Some("app-only")
         );
         assert_eq!(as_str("secret"), Some("app-secret"));
         assert_eq!(as_str("mode"), Some("rule"));
         assert_eq!(
-            result.get("allow-lan").and_then(serde_yaml_ng::Value::as_bool),
+            result.get("allow-lan").and_then(clash_verge_yaml::Value::as_bool),
             Some(false)
         );
         assert_eq!(as_str("log-level"), Some("info"));
-        assert_eq!(result.get("ipv6").and_then(serde_yaml_ng::Value::as_bool), Some(false));
         assert_eq!(
-            result.get("unified-delay").and_then(serde_yaml_ng::Value::as_bool),
+            result.get("ipv6").and_then(clash_verge_yaml::Value::as_bool),
+            Some(false)
+        );
+        assert_eq!(
+            result.get("unified-delay").and_then(clash_verge_yaml::Value::as_bool),
             Some(true)
         );
 
@@ -727,9 +730,9 @@ mod tests {
             result
                 .get("dns")
                 .and_then(|value| value.get("proxy-server-nameserver"))
-                .and_then(serde_yaml_ng::Value::as_sequence)
+                .and_then(clash_verge_yaml::Value::as_sequence)
                 .and_then(|seq| seq.first())
-                .and_then(serde_yaml_ng::Value::as_str),
+                .and_then(clash_verge_yaml::Value::as_str),
             Some("8.8.8.8")
         );
     }
@@ -750,7 +753,7 @@ mod tests {
             )));
 
             assert_eq!(
-                result.get("bind-address").and_then(serde_yaml_ng::Value::as_str),
+                result.get("bind-address").and_then(clash_verge_yaml::Value::as_str),
                 Some("*"),
                 "bind-address {bind_address} should be widened"
             );
@@ -761,13 +764,13 @@ mod tests {
     fn lan_bind_address_preserves_custom_or_disabled() {
         let custom = ensure_lan_bind_address(mapping(r#"{allow-lan: true, bind-address: "192.168.1.2"}"#));
         assert_eq!(
-            custom.get("bind-address").and_then(serde_yaml_ng::Value::as_str),
+            custom.get("bind-address").and_then(clash_verge_yaml::Value::as_str),
             Some("192.168.1.2")
         );
 
         let disabled = ensure_lan_bind_address(mapping(r#"{allow-lan: false, bind-address: "127.0.0.1"}"#));
         assert_eq!(
-            disabled.get("bind-address").and_then(serde_yaml_ng::Value::as_str),
+            disabled.get("bind-address").and_then(clash_verge_yaml::Value::as_str),
             Some("127.0.0.1")
         );
     }
@@ -782,7 +785,7 @@ mod tests {
 
         assert!(!result.contains_key("socks-port"));
         assert_eq!(
-            result.get("mixed-port").and_then(serde_yaml_ng::Value::as_u64),
+            result.get("mixed-port").and_then(clash_verge_yaml::Value::as_u64),
             Some(7890)
         );
     }
@@ -801,16 +804,16 @@ mod tests {
             result
                 .get("dns")
                 .and_then(|value| value.get("ipv6"))
-                .and_then(serde_yaml_ng::Value::as_bool),
+                .and_then(clash_verge_yaml::Value::as_bool),
             Some(true)
         );
         assert_eq!(
             result
                 .get("dns")
                 .and_then(|value| value.get("proxy-server-nameserver"))
-                .and_then(serde_yaml_ng::Value::as_sequence)
+                .and_then(clash_verge_yaml::Value::as_sequence)
                 .and_then(|seq| seq.first())
-                .and_then(serde_yaml_ng::Value::as_str),
+                .and_then(clash_verge_yaml::Value::as_str),
             Some("8.8.8.8")
         );
     }
@@ -823,7 +826,7 @@ mod tests {
         let (merged, dns_settings) = super::merge_dns_config(profile, settings);
         assert_eq!(
             merged["dns"]["proxy-server-nameserver"],
-            serde_yaml_ng::Value::Sequence(vec![serde_yaml_ng::Value::from("223.5.5.5")])
+            clash_verge_yaml::Value::Sequence(vec![clash_verge_yaml::Value::from("223.5.5.5")])
         );
 
         let authoritative = AuthoritativeFields::capture(&merged, &[], dns_settings);
@@ -831,7 +834,7 @@ mod tests {
         let result = authoritative.enforce(overridden);
         assert_eq!(
             result["dns"]["proxy-server-nameserver"],
-            serde_yaml_ng::Value::Sequence(vec![serde_yaml_ng::Value::from("8.8.8.8")])
+            clash_verge_yaml::Value::Sequence(vec![clash_verge_yaml::Value::from("8.8.8.8")])
         );
     }
 
@@ -865,8 +868,8 @@ proxy-groups:
       - "ghost"
 "#;
 
-        let mut config: serde_yaml_ng::Mapping =
-            serde_yaml_ng::from_str(config_str).expect("Failed to parse test yaml");
+        let mut config: clash_verge_yaml::Mapping =
+            clash_verge_yaml::from_str(config_str).expect("Failed to parse test yaml");
         config = cleanup_proxy_groups(config);
 
         let groups = config
@@ -877,7 +880,7 @@ proxy-groups:
 
         let manual_group = groups
             .iter()
-            .find(|group| group.get("name").and_then(serde_yaml_ng::Value::as_str) == Some("manual"))
+            .find(|group| group.get("name").and_then(clash_verge_yaml::Value::as_str) == Some("manual"))
             .and_then(|group| group.as_mapping())
             .expect("manual group should exist");
 
@@ -892,7 +895,7 @@ proxy-groups:
 
         let nested_group = groups
             .iter()
-            .find(|group| group.get("name").and_then(serde_yaml_ng::Value::as_str) == Some("nested"))
+            .find(|group| group.get("name").and_then(clash_verge_yaml::Value::as_str) == Some("nested"))
             .and_then(|group| group.as_mapping())
             .expect("nested group should exist");
 
@@ -925,8 +928,8 @@ proxy-groups:
       - "DIRECT"
 "#;
 
-        let mut config: serde_yaml_ng::Mapping =
-            serde_yaml_ng::from_str(config_str).expect("Failed to parse test yaml");
+        let mut config: clash_verge_yaml::Mapping =
+            clash_verge_yaml::from_str(config_str).expect("Failed to parse test yaml");
         config = cleanup_proxy_groups(config);
 
         let groups = config
@@ -937,7 +940,7 @@ proxy-groups:
 
         let manual_group = groups
             .iter()
-            .find(|group| group.get("name").and_then(serde_yaml_ng::Value::as_str) == Some("manual"))
+            .find(|group| group.get("name").and_then(clash_verge_yaml::Value::as_str) == Some("manual"))
             .and_then(|group| group.as_mapping())
             .expect("manual group should exist");
 
@@ -970,8 +973,8 @@ proxy-groups:
       - "DIRECT"
 "#;
 
-        let mut config: serde_yaml_ng::Mapping =
-            serde_yaml_ng::from_str(config_str).expect("Failed to parse test yaml");
+        let mut config: clash_verge_yaml::Mapping =
+            clash_verge_yaml::from_str(config_str).expect("Failed to parse test yaml");
         config = cleanup_proxy_groups(config);
 
         let groups = config
@@ -982,7 +985,7 @@ proxy-groups:
 
         let manual_group = groups
             .iter()
-            .find(|group| group.get("name").and_then(serde_yaml_ng::Value::as_str) == Some("manual"))
+            .find(|group| group.get("name").and_then(clash_verge_yaml::Value::as_str) == Some("manual"))
             .and_then(|group| group.as_mapping())
             .expect("manual group should exist");
 

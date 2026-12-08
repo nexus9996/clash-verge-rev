@@ -13,9 +13,9 @@ pub use chain::{ChainItem, ChainType};
 pub use pipeline::{RenderProfile, RenderSettings, RenderedConfig, ResultLog, ScriptOutcome, render};
 
 /// Removes a mapping field and returns it as an owned mapping.
-pub fn take_mapping(config: &mut serde_yaml_ng::Mapping, key: &str) -> serde_yaml_ng::Mapping {
+pub fn take_mapping(config: &mut clash_verge_yaml::Mapping, key: &str) -> clash_verge_yaml::Mapping {
     config
         .get_mut(key)
-        .and_then(serde_yaml_ng::Value::as_mapping_mut)
+        .and_then(clash_verge_yaml::Value::as_mapping_mut)
         .map_or_default(std::mem::take)
 }

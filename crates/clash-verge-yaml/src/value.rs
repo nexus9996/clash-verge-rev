@@ -1,7 +1,7 @@
 //! Ordered YAML value model.
 
 use crate::index::{Index, MappingIndex};
-use crate::tagged::TaggedValue;
+use crate::tagged::{Tag, TaggedValue};
 use crate::{Error, MergeError};
 use indexmap::IndexMap;
 use serde::de::{MapAccess, SeqAccess, Visitor};
@@ -104,7 +104,11 @@ impl fmt::Display for Number {
         match self {
             Self::PosInt(value) => write!(formatter, "{value}"),
             Self::NegInt(value) => write!(formatter, "{value}"),
-            Self::Float(value) => write!(formatter, "{value}"),
+            Self::Float(value) if value.is_nan() => formatter.write_str(".nan"),
+            Self::Float(value) if value.is_infinite() => {
+                formatter.write_str(if value.is_sign_negative() { "-.inf" } else { ".inf" })
+            }
+            Self::Float(value) => formatter.write_str(ryu::Buffer::new().format_finite(*value)),
         }
     }
 }
@@ -495,75 +499,113 @@ impl Serialize for Value {
     }
 }
 
+/// Parses the plain body of a node, ignoring any tag.
+struct ValueVisitor;
+
+impl<'de> Visitor<'de> for ValueVisitor {
+    type Value = Value;
+
+    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("any YAML value")
+    }
+
+    fn visit_unit<E>(self) -> Result<Self::Value, E> {
+        Ok(Value::Null)
+    }
+
+    fn visit_none<E>(self) -> Result<Self::Value, E> {
+        Ok(Value::Null)
+    }
+
+    fn visit_some<D: Deserializer<'de>>(self, deserializer: D) -> Result<Self::Value, D::Error> {
+        Value::deserialize(deserializer)
+    }
+
+    fn visit_bool<E>(self, value: bool) -> Result<Self::Value, E> {
+        Ok(Value::Bool(value))
+    }
+
+    fn visit_i64<E>(self, value: i64) -> Result<Self::Value, E> {
+        Ok(Value::Number(if value < 0 {
+            Number::NegInt(value)
+        } else {
+            Number::PosInt(value as u64)
+        }))
+    }
+
+    fn visit_u64<E>(self, value: u64) -> Result<Self::Value, E> {
+        Ok(Value::Number(Number::PosInt(value)))
+    }
+
+    fn visit_f64<E>(self, value: f64) -> Result<Self::Value, E> {
+        Ok(Value::Number(Number::Float(value)))
+    }
+
+    fn visit_str<E>(self, value: &str) -> Result<Self::Value, E> {
+        Ok(Value::String(value.to_owned()))
+    }
+
+    fn visit_string<E>(self, value: String) -> Result<Self::Value, E> {
+        Ok(Value::String(value))
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, mut sequence: A) -> Result<Self::Value, A::Error> {
+        let mut values = Vec::new();
+        while let Some(value) = sequence.next_element()? {
+            values.push(value);
+        }
+        Ok(Value::Sequence(values))
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
+        let mut mapping = Mapping::new();
+        while let Some((key, value)) = map.next_entry()? {
+            mapping.insert(key, value);
+        }
+        Ok(Value::Mapping(mapping))
+    }
+}
+
+struct PlainValue(Value);
+
+impl<'de> Deserialize<'de> for PlainValue {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        deserializer.deserialize_any(ValueVisitor).map(Self)
+    }
+}
+
+/// `serde-saphyr` exposes tags through the `__yaml_tagged` newtype protocol.
+struct TaggedVisitor;
+
+impl<'de> Visitor<'de> for TaggedVisitor {
+    type Value = Value;
+
+    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("any YAML value")
+    }
+
+    fn visit_newtype_struct<D: Deserializer<'de>>(self, deserializer: D) -> Result<Self::Value, D::Error> {
+        deserializer.deserialize_any(ValueVisitor)
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, mut sequence: A) -> Result<Self::Value, A::Error> {
+        let PlainValue(value) = sequence
+            .next_element()?
+            .ok_or_else(|| serde::de::Error::custom("missing tagged value"))?;
+        let tag: Option<String> = sequence.next_element()?;
+        Ok(match tag {
+            Some(tag) => Value::Tagged(Box::new(TaggedValue {
+                tag: Tag::new(tag),
+                value,
+            })),
+            None => value,
+        })
+    }
+}
+
 impl<'de> Deserialize<'de> for Value {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct ValueVisitor;
-
-        impl<'de> Visitor<'de> for ValueVisitor {
-            type Value = Value;
-
-            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-                formatter.write_str("any YAML value")
-            }
-
-            fn visit_unit<E>(self) -> Result<Self::Value, E> {
-                Ok(Value::Null)
-            }
-
-            fn visit_none<E>(self) -> Result<Self::Value, E> {
-                Ok(Value::Null)
-            }
-
-            fn visit_some<D: Deserializer<'de>>(self, deserializer: D) -> Result<Self::Value, D::Error> {
-                Value::deserialize(deserializer)
-            }
-
-            fn visit_bool<E>(self, value: bool) -> Result<Self::Value, E> {
-                Ok(Value::Bool(value))
-            }
-
-            fn visit_i64<E>(self, value: i64) -> Result<Self::Value, E> {
-                Ok(Value::Number(if value < 0 {
-                    Number::NegInt(value)
-                } else {
-                    Number::PosInt(value as u64)
-                }))
-            }
-
-            fn visit_u64<E>(self, value: u64) -> Result<Self::Value, E> {
-                Ok(Value::Number(Number::PosInt(value)))
-            }
-
-            fn visit_f64<E>(self, value: f64) -> Result<Self::Value, E> {
-                Ok(Value::Number(Number::Float(value)))
-            }
-
-            fn visit_str<E>(self, value: &str) -> Result<Self::Value, E> {
-                Ok(Value::String(value.to_owned()))
-            }
-
-            fn visit_string<E>(self, value: String) -> Result<Self::Value, E> {
-                Ok(Value::String(value))
-            }
-
-            fn visit_seq<A: SeqAccess<'de>>(self, mut sequence: A) -> Result<Self::Value, A::Error> {
-                let mut values = Vec::new();
-                while let Some(value) = sequence.next_element()? {
-                    values.push(value);
-                }
-                Ok(Value::Sequence(values))
-            }
-
-            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
-                let mut mapping = Mapping::new();
-                while let Some((key, value)) = map.next_entry()? {
-                    mapping.insert(key, value);
-                }
-                Ok(Value::Mapping(mapping))
-            }
-        }
-
-        deserializer.deserialize_any(ValueVisitor)
+        deserializer.deserialize_newtype_struct("__yaml_tagged", TaggedVisitor)
     }
 }
 
@@ -883,14 +925,6 @@ impl<'a> IntoIterator for &'a mut Mapping {
 
     fn into_iter(self) -> Self::IntoIter {
         self.0.iter_mut()
-    }
-}
-
-impl<'a> std::ops::Index<&'a str> for Mapping {
-    type Output = Value;
-
-    fn index(&self, key: &'a str) -> &Self::Output {
-        self.get(key).unwrap_or(&Value::Null)
     }
 }
 

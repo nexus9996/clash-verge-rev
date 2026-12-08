@@ -27,7 +27,7 @@ pub fn to_mihomo_config_string_from_yaml(yaml: &str) -> String {
 
 #[tracing::instrument(name = "yaml_runtime_serialize", skip_all, level = "debug")]
 pub fn to_runtime_config_string<T: Serialize>(data: &T) -> Result<String> {
-    let yaml = serde_yaml_ng::to_string(data)?;
+    let yaml = clash_verge_yaml::to_string(data)?;
     if !may_contain_date_like_scalar(&yaml) {
         return Ok(yaml);
     }
@@ -158,7 +158,7 @@ mod tests {
             "dns: {enable: true, enhanced-mode: fake-ip}\n",
             "dns:\n  fake-ip-filter:\n    - '*.lan'\n    - '+.market.xiaomi.com'\n",
         ] {
-            let value: serde_yaml_ng::Value = serde_yaml_ng::from_str(input).expect("input yaml should parse");
+            let value: clash_verge_yaml::Value = clash_verge_yaml::from_str(input).expect("input yaml should parse");
             let runtime = to_runtime_config_string(&value).expect("runtime yaml should serialize");
 
             assert_eq!(
@@ -179,8 +179,8 @@ mod tests {
     #[test]
     fn plain_documents_are_returned_unchanged() {
         let input = "proxies:\n  - name: p1\n    password: baseline\n";
-        let value: serde_yaml_ng::Value = serde_yaml_ng::from_str(input).expect("input yaml should parse");
-        let serialized = serde_yaml_ng::to_string(&value).expect("yaml should serialize");
+        let value: clash_verge_yaml::Value = clash_verge_yaml::from_str(input).expect("input yaml should parse");
+        let serialized = clash_verge_yaml::to_string(&value).expect("yaml should serialize");
 
         assert_eq!(
             to_runtime_config_string(&value).expect("runtime yaml should serialize"),
@@ -193,9 +193,10 @@ mod tests {
     }
 
     fn roundtrip(input: &str) {
-        let value: serde_yaml_ng::Value = serde_yaml_ng::from_str(input).expect("input yaml should parse");
+        let value: clash_verge_yaml::Value = clash_verge_yaml::from_str(input).expect("input yaml should parse");
         let output = to_mihomo_config_string(&value).expect("yaml should serialize");
-        let reparsed: serde_yaml_ng::Value = serde_yaml_ng::from_str(&output).expect("serialized yaml should parse");
+        let reparsed: clash_verge_yaml::Value =
+            clash_verge_yaml::from_str(&output).expect("serialized yaml should parse");
 
         assert_eq!(reparsed, value);
     }
@@ -214,10 +215,13 @@ dns:
 
         roundtrip(input);
 
-        let value: serde_yaml_ng::Value = serde_yaml_ng::from_str(input).expect("input yaml should parse");
+        let value: clash_verge_yaml::Value = clash_verge_yaml::from_str(input).expect("input yaml should parse");
         let output = to_mihomo_config_string(&value).expect("yaml should serialize");
 
-        assert!(output.contains("- '*.lan'"));
+        assert!(
+            output.contains("- '*.lan'") || output.contains("- \"*.lan\""),
+            "{output}"
+        );
         assert!(output.contains("- '+.market.xiaomi.com'"));
         assert!(output.contains("- '.example.com'"));
         assert!(output.contains("- 'time.*.com'"));
@@ -255,7 +259,7 @@ script: |
   - *.lan
 explicit: !custom 2026-9-14
 "#;
-        let value: serde_yaml_ng::Value = serde_yaml_ng::from_str(input).expect("input should parse");
+        let value: clash_verge_yaml::Value = clash_verge_yaml::from_str(input).expect("input should parse");
         let output = to_runtime_config_string(&value).expect("runtime yaml should serialize");
 
         for date in [
@@ -269,9 +273,12 @@ explicit: !custom 2026-9-14
         }
         assert!(output.contains("\"2026-09-14\": 7897"));
         assert!(output.contains("script: |\n  password: 2026-9-14\n  fake-ip-filter:\n  - *.lan\n"));
-        assert!(output.contains("explicit: !custom 2026-9-14"));
+        assert!(
+            output.contains("explicit: !custom \"2026-9-14\"") || output.contains("explicit: !custom 2026-9-14"),
+            "{output}"
+        );
 
-        let reparsed: serde_yaml_ng::Value = serde_yaml_ng::from_str(&output).expect("output should parse");
+        let reparsed: clash_verge_yaml::Value = clash_verge_yaml::from_str(&output).expect("output should parse");
         assert_eq!(reparsed, value);
         assert_eq!(
             to_runtime_config_string(&reparsed).expect("yaml should serialize"),

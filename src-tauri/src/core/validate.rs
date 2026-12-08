@@ -255,7 +255,7 @@ impl CoreConfigValidator {
             }
         };
         logging!(info, Type::Validate, "进行YAML语法检查");
-        match serde_yaml_ng::from_str::<serde_yaml_ng::Value>(&content) {
+        match clash_verge_yaml::from_str::<clash_verge_yaml::Value>(&content) {
             Ok(_) => {
                 logging!(info, Type::Validate, "YAML语法检查通过");
                 Ok(ValidationOutcome::Valid)

@@ -69,14 +69,15 @@ fn tag_equality_and_display() {
 }
 
 #[test]
-fn tagged_values_serialize_as_a_tagged_key() {
+fn tagged_values_roundtrip() {
     let tagged = Value::Tagged(Box::new(TaggedValue {
         tag: Tag::new("Thing"),
         value: Value::from(1),
     }));
     let rendered = clash_verge_yaml::to_string(&tagged).unwrap();
+    assert!(rendered.contains("!Thing"), "{rendered}");
     let reparsed: Value = clash_verge_yaml::from_str(&rendered).unwrap();
-    assert_eq!(reparsed["!Thing"].as_u64(), Some(1));
+    assert_eq!(reparsed, tagged);
 }
 
 #[test]

@@ -324,9 +324,9 @@ async fn migrate_legacy_macos_logs() -> Result<()> {
 }
 
 pub(super) async fn init_dns_config() -> Result<()> {
-    use serde_yaml_ng::Value;
+    use clash_verge_yaml::Value;
 
-    let dns_config = serde_yaml_ng::Mapping::from_iter([
+    let dns_config = clash_verge_yaml::Mapping::from_iter([
         ("enable".into(), Value::Bool(true)),
         // Must match the frontend default used for authoritative `dns.ipv6`.
         ("ipv6".into(), Value::Bool(true)),
@@ -374,16 +374,16 @@ pub(super) async fn init_dns_config() -> Result<()> {
         ),
         (
             "nameserver-policy".into(),
-            Value::Mapping(serde_yaml_ng::Mapping::new()),
+            Value::Mapping(clash_verge_yaml::Mapping::new()),
         ),
         ("proxy-server-nameserver".into(), Value::Sequence(vec![])),
         ("direct-nameserver".into(), Value::Sequence(vec![])),
         ("direct-nameserver-follow-policy".into(), Value::Bool(false)),
     ]);
 
-    let default_dns_config = serde_yaml_ng::Mapping::from_iter([
+    let default_dns_config = clash_verge_yaml::Mapping::from_iter([
         ("dns".into(), Value::Mapping(dns_config)),
-        ("hosts".into(), Value::Mapping(serde_yaml_ng::Mapping::new())),
+        ("hosts".into(), Value::Mapping(clash_verge_yaml::Mapping::new())),
     ]);
 
     let app_dir = dirs::app_home_dir()?;

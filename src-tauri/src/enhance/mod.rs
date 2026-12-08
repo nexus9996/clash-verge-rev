@@ -17,8 +17,8 @@ use clash_verge_config_render::seq::SeqMap;
 use clash_verge_config_render::{
     ChainItem, ChainType, RenderProfile, RenderSettings, RenderedConfig, ResultLog, ScriptOutcome, render,
 };
+use clash_verge_yaml::{Mapping, Value};
 use parking_lot::Mutex;
-use serde_yaml_ng::{Mapping, Value};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use tokio::fs;
@@ -218,7 +218,7 @@ async fn read_dns_settings(enable_dns_settings: bool) -> Option<Mapping> {
 
         if dns_path.exists()
             && let Ok(dns_yaml) = fs::read_to_string(&dns_path).await
-            && let Ok(dns_config) = serde_yaml_ng::from_str::<Mapping>(&dns_yaml)
+            && let Ok(dns_config) = clash_verge_yaml::from_str::<Mapping>(&dns_yaml)
         {
             return Some(dns_config);
         }

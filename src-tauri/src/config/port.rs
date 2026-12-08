@@ -15,8 +15,8 @@ use crate::{
 use anyhow::{Context as _, Result, anyhow, bail};
 use clash_verge_draft::DraftTransaction;
 use clash_verge_logging::{Type, logging};
+use clash_verge_yaml::Value;
 use parking_lot::Mutex;
-use serde_yaml_ng::Value;
 use std::{collections::HashSet, net::SocketAddr, str::FromStr as _};
 
 #[derive(Clone, Copy)]
@@ -288,7 +288,7 @@ fn configured_listener_ports(clash: &IClashTemp, verge: &IVerge) -> HashSet<u16>
     ports
 }
 
-fn mapping_port(mapping: &serde_yaml_ng::Mapping, key: &str) -> Option<u16> {
+fn mapping_port(mapping: &clash_verge_yaml::Mapping, key: &str) -> Option<u16> {
     mapping.get(key).and_then(|value| match value {
         Value::String(port) => port.parse().ok(),
         Value::Number(port) => port.as_u64().and_then(|port| u16::try_from(port).ok()),

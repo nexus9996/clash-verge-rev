@@ -32,13 +32,13 @@ pub async fn resolve_groups_editor(source: GroupsEditorSource) -> CmdResult<Opti
         GroupsEditorSource::Subscription(index) => {
             let content = read_profile_file(index).await?;
             let subscription = groups_editor_subscription(&content).stringify_err()?;
-            Ok(Some(YamlValue(serde_yaml_ng::Value::Mapping(subscription))))
+            Ok(Some(YamlValue(clash_verge_yaml::Value::Mapping(subscription))))
         }
         GroupsEditorSource::Override(content) => {
             let Ok(overrides) = groups_editor_override(&content) else {
                 return Ok(None);
             };
-            serde_yaml_ng::to_value(overrides)
+            clash_verge_yaml::to_value(overrides)
                 .map(YamlValue)
                 .map(Some)
                 .stringify_err()

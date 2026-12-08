@@ -59,9 +59,9 @@ pub(super) fn explain_core_occupancy(error: anyhow::Error) -> anyhow::Error {
 
 #[cfg(target_os = "windows")]
 fn sidecar_config_without_tun(yaml: &str) -> Result<std::string::String> {
-    use serde_yaml_ng::{Mapping, Value};
+    use clash_verge_yaml::{Mapping, Value};
 
-    let mut config: Mapping = serde_yaml_ng::from_str(yaml)?;
+    let mut config: Mapping = clash_verge_yaml::from_str(yaml)?;
     let tun = config
         .entry(Value::from("tun"))
         .or_insert_with(|| Value::Mapping(Mapping::new()));

@@ -9,6 +9,7 @@
 
 mod error;
 mod index;
+mod partial_eq;
 mod tagged;
 mod value;
 
@@ -20,15 +21,20 @@ pub use value::{Mapping, Number, Value};
 /// A YAML sequence of values.
 pub type Sequence = Vec<Value>;
 
+/// Result alias matching `serde_yaml_ng`.
+pub type Result<T, E = Error> = std::result::Result<T, E>;
+
 /// Parser options chosen to keep `serde_yaml_ng` behavior at migrated call sites.
 fn options() -> serde_saphyr::Options {
     let mut options = serde_saphyr::Options::default();
     // YAML 1.1 `yes`/`no`/`on`/`off` stay strings; only `true`/`false` are booleans.
     options.strict_booleans = true;
-    // `.inf`/`.nan` decode as canonical strings instead of failing the document.
-    options.reject_non_finite_typeless_float = false;
+    // `.inf`/`.nan` reach the visitor as f64, matching serde_yaml_ng's Value.
+    options.non_finite_float_policy = serde_saphyr::NonFiniteFloatPolicy::PassThrough;
     // Call sites merge `<<` explicitly (`Value::apply_merge`), so keep the key as data.
     options.merge_keys = serde_saphyr::MergeKeyPolicy::AsOrdinary;
+    // `001` stays a string instead of degrading to a float, matching serde_yaml_ng.
+    options.leading_zero_numbers_as_strings = true;
     options
 }
 
