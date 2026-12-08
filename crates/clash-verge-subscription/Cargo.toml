@@ -8,7 +8,7 @@ license = "GPL-3.0-only"
 thiserror = { workspace = true }
 http = "1.6.0"
 percent-encoding = "2.3.2"
-serde_yaml_ng = { workspace = true }
+clash-verge-yaml = { workspace = true }
 url = "2.5.9"
 
 [lints]

@@ -4,9 +4,9 @@ mod error;
 pub use deep_link::{SubscriptionLink, decode_subscription_link};
 pub use error::SubscriptionError;
 
+use clash_verge_yaml::Mapping;
 use http::HeaderMap;
 use percent_encoding::percent_decode_str;
-use serde_yaml_ng::Mapping;
 use url::Url;
 
 pub struct SubscriptionDocument<'a> {
@@ -30,7 +30,7 @@ pub fn decode_subscription<'a>(
     body: &'a str,
 ) -> Result<SubscriptionDocument<'a>, SubscriptionError> {
     let body = body.trim_start_matches('\u{feff}');
-    let yaml = serde_yaml_ng::from_str::<Mapping>(body).map_err(SubscriptionError::InvalidYaml)?;
+    let yaml = clash_verge_yaml::from_str::<Mapping>(body).map_err(SubscriptionError::InvalidYaml)?;
 
     if !yaml.contains_key("proxies") && !yaml.contains_key("proxy-providers") {
         return Err(SubscriptionError::MissingProviders);

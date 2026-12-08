@@ -1204,9 +1204,9 @@ dependencies = [
 name = "clash-verge-profile"
 version = "0.1.0"
 dependencies = [
+ "clash-verge-yaml",
  "serde",
  "serde_json",
- "serde_yaml_ng",
  "specta",
  "thiserror 2.0.21",
  "tristr",
@@ -1281,9 +1281,9 @@ dependencies = [
 name = "clash-verge-subscription"
 version = "0.1.0"
 dependencies = [
+ "clash-verge-yaml",
  "http",
  "percent-encoding",
- "serde_yaml_ng",
  "thiserror 2.0.21",
  "url",
 ]
