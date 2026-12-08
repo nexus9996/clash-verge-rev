@@ -1,5 +1,5 @@
 use crate::core::{CoreManager, handle, manager::RunningMode};
-use anyhow::Result;
+use anyhow::{Context as _, Result};
 use async_trait::async_trait;
 use clash_verge_logging::{Type, logging};
 use std::{
@@ -168,14 +168,14 @@ pub fn service_path() -> Result<PathBuf> {
 
 pub fn sidecar_log_dir() -> Result<PathBuf> {
     let log_dir = app_logs_dir()?.join("sidecar");
-    let _ = std::fs::create_dir_all(&log_dir);
+    fs::create_dir_all(&log_dir).with_context(|| format!("failed to create {}", log_dir.display()))?;
 
     Ok(log_dir)
 }
 
 pub fn service_log_dir() -> Result<PathBuf> {
     let log_dir = service_logs_root_dir()?.join("service");
-    let _ = std::fs::create_dir_all(&log_dir);
+    fs::create_dir_all(&log_dir).with_context(|| format!("failed to create {}", log_dir.display()))?;
 
     Ok(log_dir)
 }
