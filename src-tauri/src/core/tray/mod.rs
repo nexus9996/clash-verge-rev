@@ -23,6 +23,7 @@ use anyhow::Result;
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::LazyLock;
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::time::Duration;
 use tauri::Manager as _;
 use tauri::{
@@ -49,6 +50,11 @@ type ProxyMenuItem = (Option<Submenu<DynRuntime>>, Vec<Box<dyn IsMenuItem<DynRun
 
 const TRAY_CLICK_DEBOUNCE_MS: u64 = 300;
 pub const TRAY_ID: &str = "clash-verge-rev-tray";
+/// The core can be slow to answer `/proxies` while it starts; retry instead of leaving the menu stale.
+const PROXY_MENU_RETRY_DELAY: Duration = Duration::from_secs(1);
+const PROXY_MENU_MAX_RETRIES: u8 = 3;
+static PROXY_MENU_RETRY_PENDING: AtomicBool = AtomicBool::new(false);
+static PROXY_MENU_RETRY_ATTEMPTS: AtomicU8 = AtomicU8::new(0);
 /// Group and node names routinely contain `_`, so the menu id separator must be a character
 /// that cannot appear in a mihomo proxy name.
 const PROXY_MENU_SEPARATOR: char = '\u{1f}';
@@ -319,6 +325,28 @@ impl Tray {
         }
     }
 
+    /// Refreshes the menu again when a transient proxy fetch failure would leave it stale.
+    fn schedule_proxy_menu_retry() {
+        if PROXY_MENU_RETRY_ATTEMPTS.load(Ordering::Acquire) >= PROXY_MENU_MAX_RETRIES {
+            return;
+        }
+        if PROXY_MENU_RETRY_PENDING.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        PROXY_MENU_RETRY_ATTEMPTS.fetch_add(1, Ordering::AcqRel);
+        AsyncHandler::spawn(|| async {
+            tokio::time::sleep(PROXY_MENU_RETRY_DELAY).await;
+            PROXY_MENU_RETRY_PENDING.store(false, Ordering::Release);
+            if handle::Handle::global().is_exiting() {
+                return;
+            }
+            logging!(debug, Type::Tray, "Retrying tray menu after a failed proxy fetch");
+            if let Err(error) = Self::global().update_menu().await {
+                logging!(warn, Type::Tray, "Tray menu retry failed: {error:#}");
+            }
+        });
+    }
+
     async fn update_menu_internal(&self, app_handle: &AppHandle, include_proxy_groups: bool) -> Result<()> {
         let Some(tray) = app_handle.tray_by_id(TRAY_ID) else {
             logging!(warn, Type::Tray, "Failed to update tray menu: tray not found");
@@ -329,12 +357,24 @@ impl Tray {
         let fetch_proxy_groups =
             include_proxy_groups && verge.latest_arc().tray_proxy_groups_display_mode.as_deref() != Some("disable");
 
-        // TODO: should update tray menu again when it was timeout error
         let (proxy_nodes_data, runtime_proxy_groups_order) = if fetch_proxy_groups {
             let proxy_nodes_data =
-                tokio::time::timeout(Duration::from_millis(1000), handle::Handle::mihomo().get_proxies())
-                    .await
-                    .map_or(None, |res| res.ok());
+                match tokio::time::timeout(Duration::from_millis(1000), handle::Handle::mihomo().get_proxies()).await {
+                    Ok(Ok(proxies)) => Some(proxies),
+                    Ok(Err(error)) => {
+                        logging!(warn, Type::Tray, "Failed to fetch proxies for the tray menu: {error}");
+                        None
+                    }
+                    Err(_) => {
+                        logging!(warn, Type::Tray, "Timed out fetching proxies for the tray menu");
+                        None
+                    }
+                };
+            if proxy_nodes_data.is_none() {
+                Self::schedule_proxy_menu_retry();
+            } else {
+                PROXY_MENU_RETRY_ATTEMPTS.store(0, Ordering::Relaxed);
+            }
 
             let runtime = Config::runtime().await.latest_arc();
             let runtime_proxy_groups_order = runtime.config.as_ref().map(|config| {
