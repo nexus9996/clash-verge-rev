@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { selectNewestPrerelease } from '../scripts/updater.mjs'
+import {
+  parseAutobuildVersion,
+  selectNewestPrerelease,
+} from '../scripts/updater.mjs'
 
 const release = (
   tag_name: string,
@@ -67,5 +70,41 @@ describe('selectNewestPrerelease', () => {
     expect(
       selectNewestPrerelease([release('v2.7.0', { prerelease: false })]),
     ).toBeNull()
+  })
+})
+
+describe('parseAutobuildVersion', () => {
+  it('extracts the version the artifacts were built with', () => {
+    expect(
+      parseAutobuildVersion([
+        { name: 'Clash.Verge_2.9.0-a.1_x64-setup.exe' },
+        { name: 'Clash.Verge_2.9.0-a.1_aarch64.dmg' },
+      ]),
+    ).toBe('2.9.0-a.1')
+  })
+
+  it('skips assets that carry no version', () => {
+    expect(
+      parseAutobuildVersion([
+        { name: 'latest.json' },
+        { name: 'Clash.Verge_2.10.1_amd64.deb' },
+      ]),
+    ).toBe('2.10.1')
+  })
+
+  it('returns null when no asset names a version', () => {
+    expect(parseAutobuildVersion([])).toBeNull()
+    expect(
+      parseAutobuildVersion([{ name: 'Clash.Verge_x64-setup.exe' }]),
+    ).toBeNull()
+  })
+
+  it('does not read a digest or architecture as the version', () => {
+    expect(
+      parseAutobuildVersion([
+        { name: 'Clash.Verge_2.9.0-a.1_x64-setup.exe.sig' },
+        { name: 'checksums_a1b2c3d4' },
+      ]),
+    ).toBe('2.9.0-a.1')
   })
 })

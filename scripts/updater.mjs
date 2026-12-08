@@ -8,6 +8,24 @@ const UPDATE_JSON_PROXY = 'update-proxy.json'
 const ALPHA_TAG_NAME = 'updater-alpha'
 const ALPHA_UPDATE_JSON_FILE = 'update.json'
 const ALPHA_UPDATE_JSON_PROXY = 'update-proxy.json'
+const AUTOBUILD_TAG = 'autobuild'
+
+/**
+ * Reads the app version a release was built with from its artifact names.
+ *
+ * The autobuild release tag is not semver, but the updater manifest needs one,
+ * so a repository without a stable release falls back to the version embedded
+ * in the artifact file names.
+ */
+export const parseAutobuildVersion = (assets) => {
+  for (const asset of assets ?? []) {
+    const match = /_(\d+\.\d+\.\d+(?:-[0-9A-Za-z][0-9A-Za-z.-]*)?)_/.exec(
+      asset?.name ?? '',
+    )
+    if (match) return match[1]
+  }
+  return null
+}
 
 // Tags that the updater can publish to the alpha channel: the updater parses
 // `version` (or the legacy `name`) as semver, so the suffix must be a channel
@@ -115,14 +133,38 @@ async function resolveUpdater() {
     page++
   }
 
-  const { data: latestRelease } =
-    await github.rest.repos.getLatestRelease(options)
-  const stableTag = { name: latestRelease.tag_name }
+  let latestRelease = null
+  try {
+    latestRelease = (await github.rest.repos.getLatestRelease(options)).data
+  } catch (error) {
+    if (error.status !== 404) throw error
+    console.warn(
+      'No stable release found; falling back to the autobuild artifacts',
+    )
+  }
+
+  const stableTag = latestRelease ? { name: latestRelease.tag_name } : null
+  const autobuildRelease = stableTag
+    ? null
+    : allReleases.find(
+        (release) =>
+          release.tag_name === AUTOBUILD_TAG && release.draft !== true,
+      )
+  const autobuildVersion = autobuildRelease
+    ? parseAutobuildVersion(autobuildRelease.assets)
+    : null
   const preRelease = selectNewestPrerelease(allReleases)
   const preReleaseTag = preRelease ? { name: preRelease.tag_name } : null
 
   console.log('All tags:', tags.map((t) => t.name).join(', '))
-  console.log('Stable tag:', stableTag ? stableTag.name : 'None found')
+  console.log(
+    'Stable tag:',
+    stableTag
+      ? stableTag.name
+      : autobuildVersion
+        ? `${AUTOBUILD_TAG} (${autobuildVersion})`
+        : 'None found',
+  )
   console.log(
     'Pre-release tag:',
     preReleaseTag ? preReleaseTag.name : 'None found',
@@ -131,6 +173,14 @@ async function resolveUpdater() {
 
   if (stableTag) {
     await processRelease(github, options, stableTag, false)
+  } else if (autobuildRelease && autobuildVersion) {
+    await processRelease(github, options, { name: autobuildVersion }, false, {
+      release: autobuildRelease,
+    })
+  } else {
+    console.warn(
+      'No stable release or autobuild artifacts found; skipping updater publish',
+    )
   }
 
   if (preReleaseTag) {
@@ -144,19 +194,29 @@ async function resolveUpdater() {
   }
 }
 
-async function processRelease(github, options, tag, isAlpha) {
+async function processRelease(github, options, tag, isAlpha, source) {
   if (!tag) return
 
   try {
-    const { data: release } = await github.rest.repos.getReleaseByTag({
-      ...options,
-      tag: tag.name,
-    })
+    const release =
+      source?.release ??
+      (
+        await github.rest.repos.getReleaseByTag({
+          ...options,
+          tag: tag.name,
+        })
+      ).data
 
     const notes = await resolveUpdateLog(tag.name).catch(() =>
-      resolveUpdateLogDefault().catch(() => 'No changelog available'),
+      resolveUpdateLogDefault().catch(
+        () =>
+          (typeof release.body === 'string' && release.body.trim()) ||
+          'No changelog available',
+      ),
     )
-    const releaseUrl = `https://github.com/${options.owner}/${options.repo}/releases/tag/${tag.name}`
+    const releaseUrl =
+      release.html_url ??
+      `https://github.com/${options.owner}/${options.repo}/releases/tag/${tag.name}`
 
     const updateData = {
       name: tag.name,
@@ -351,8 +411,7 @@ async function processRelease(github, options, tag, isAlpha) {
 
     Object.entries(updateDataNew.platforms).forEach(([key, value]) => {
       if (value.url) {
-        updateDataNew.platforms[key].url =
-          `https://update.hwdns.net/${value.url}`
+        updateDataNew.platforms[key].url = `https://gh-proxy.org/${value.url}`
       } else {
         console.log(`[Error]: updateDataNew.platforms.${key} is null`)
       }
