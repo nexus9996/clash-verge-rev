@@ -440,8 +440,12 @@ async fn install_managed_core(
                     "core upgrade: could not restore the service copy: {stage_error:#}"
                 );
             }
-            if core_is_down {
-                let _ = CoreManager::global().restart_core().await;
+            if core_is_down && let Err(error) = CoreManager::global().restart_core().await {
+                logging!(
+                    warn,
+                    Type::Core,
+                    "core upgrade: failed to restart the core after rollback: {error:#}"
+                );
             }
         }
         // Renaming one hard link over the other succeeds without consuming the name.
