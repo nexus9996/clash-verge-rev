@@ -269,9 +269,27 @@ fn move_and_relaunch(bundle: &Path, home: &Path) -> LaunchDisposition {
     if !relaunched {
         if let Some(backup) = backup.as_ref() {
             let _ = remove_existing_target(&staging);
-            if std::fs::rename(&destination, &staging).is_ok() {
-                let _ = std::fs::rename(backup, &destination);
-                let _ = remove_existing_target(&staging);
+            match std::fs::rename(&destination, &staging) {
+                Ok(()) => {
+                    if let Err(error) = std::fs::rename(backup, &destination) {
+                        eprintln!(
+                            "[clash-verge] launch guard: failed to restore the previous bundle from {}: {error}",
+                            backup.display()
+                        );
+                    }
+                    if let Err(error) = remove_existing_target(&staging) {
+                        eprintln!(
+                            "[clash-verge] launch guard: failed to remove {}: {error}",
+                            staging.display()
+                        );
+                    }
+                }
+                Err(error) => {
+                    eprintln!(
+                        "[clash-verge] launch guard: failed to move the new bundle at {} aside: {error}",
+                        destination.display()
+                    );
+                }
             }
         }
         show_message(&clash_verge_i18n::t!("launchGuard.relaunchFailed"));
