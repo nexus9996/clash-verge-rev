@@ -12,11 +12,10 @@ use crate::{
 use anyhow::{Context as _, Result, anyhow, bail};
 use clash_verge_subscription::decode_subscription;
 use std::time::Duration;
+use tauri::Url;
 use tokio::fs;
 use tristr::alias::String;
-// TODO, use other re-export
-use reqwest_dav::re_exports::url::form_urlencoded;
-use tauri::Url;
+use url::form_urlencoded;
 
 /// Builds an item from a partial value that must include `itype`.
 pub(super) async fn build_profile(item: &PrfItem, file_data: Option<String>) -> Result<PrfItem> {

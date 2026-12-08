@@ -1,3 +1,4 @@
+use super::webdav::{Auth, Client, ClientBuilder, ListFile, parse_webdav_list};
 use crate::constants::files::DNS_CONFIG;
 use crate::{config::Config, process::AsyncHandler, utils::dirs};
 use anyhow::Error;
@@ -5,7 +6,6 @@ use arc_swap::{ArcSwap, ArcSwapOption};
 use backon::{ConstantBuilder, Retryable as _};
 use clash_verge_backup_archive::BackupWriter;
 use clash_verge_logging::{Type, logging};
-use reqwest_dav::list_cmd::{ListEntity, ListFile, ListMultiStatus};
 use std::{
     collections::HashMap,
     env::{consts::OS, temp_dir},
@@ -67,7 +67,7 @@ impl Operation {
 
 pub struct WebDavClient {
     config: ArcSwapOption<WebDavConfig>,
-    clients: ArcSwap<HashMap<Operation, reqwest_dav::Client>>,
+    clients: ArcSwap<HashMap<Operation, Client>>,
 }
 
 impl WebDavClient {
@@ -79,7 +79,7 @@ impl WebDavClient {
         })
     }
 
-    async fn get_client(&self, op: Operation) -> Result<reqwest_dav::Client, Error> {
+    async fn get_client(&self, op: Operation) -> Result<Client, Error> {
         {
             let clients_map = self.clients.load();
             if let Some(client) = clients_map.get(&op) {
@@ -117,7 +117,7 @@ impl WebDavClient {
             }
         };
 
-        let client = reqwest_dav::ClientBuilder::new()
+        let client = ClientBuilder::new()
             .set_agent(
                 reqwest::Client::builder()
                     .use_rustls_tls()
@@ -132,22 +132,13 @@ impl WebDavClient {
                     }))
                     .build()?,
             )
-            .set_host(config.url.into())
-            .set_auth(reqwest_dav::Auth::Basic(config.username.into(), config.password.into()))
+            .set_host(config.url.as_str())
+            .set_auth(Auth::Basic(config.username.into(), config.password.into()))
             .build()?;
 
         // 直接使用 MKCOL；部分服务器的 depth-0 PROPFIND 会误报解码错误。
         if let Err(e) = client.mkcol(dirs::BACKUP_DIR).await {
-            let (status_code, message) = match &e {
-                reqwest_dav::Error::Decode(reqwest_dav::DecodeError::Server(server_err)) => {
-                    (Some(server_err.response_code), Some(server_err.message.as_str()))
-                }
-                reqwest_dav::Error::Decode(reqwest_dav::DecodeError::StatusMismatched(status_err)) => {
-                    (Some(status_err.response_code), None)
-                }
-                reqwest_dav::Error::Reqwest(http_err) => (http_err.status().map(|s| s.as_u16()), None),
-                _ => (None, None),
-            };
+            let (status_code, message) = (e.status(), e.message());
 
             // 409 表示父目录不存在，不能按消息启发式处理。
             if status_code == Some(409) {
@@ -255,7 +246,7 @@ impl WebDavClient {
         let path = format!("{}/", dirs::BACKUP_DIR);
 
         let fut = async {
-            let mut response = client.list_raw(path.as_str(), reqwest_dav::Depth::Number(1)).await?;
+            let mut response = client.list_raw(path.as_str()).await?;
             let status = response.status();
             if !status.is_success() {
                 return Err(anyhow::anyhow!(
@@ -272,18 +263,12 @@ impl WebDavClient {
             let xml = std::string::String::from_utf8(body)
                 .map_err(|_| anyhow::anyhow!("WebDAV list response is not valid UTF-8"))?;
             let files = parse_webdav_list(&xml)?;
-            let mut final_files = Vec::new();
-            for file in files {
-                if let ListEntity::File(file) = file {
-                    final_files.push(file);
-                    if final_files.len() > MAX_LIST_ENTRIES {
-                        return Err(anyhow::anyhow!(
-                            "WebDAV list returned more than {MAX_LIST_ENTRIES} entries"
-                        ));
-                    }
-                }
+            if files.len() > MAX_LIST_ENTRIES {
+                return Err(anyhow::anyhow!(
+                    "WebDAV list returned more than {MAX_LIST_ENTRIES} entries"
+                ));
             }
-            Ok::<Vec<ListFile>, Error>(final_files)
+            Ok::<Vec<ListFile>, Error>(files)
         };
 
         timeout(Duration::from_secs(TIMEOUT_LIST), fut).await?
@@ -297,13 +282,6 @@ impl WebDavClient {
         timeout(Duration::from_secs(TIMEOUT_DELETE), fut).await??;
         Ok(())
     }
-}
-
-fn parse_webdav_list(xml: &str) -> Result<Vec<ListEntity>, reqwest_dav::Error> {
-    // Some WebDAV servers emit RFC 2822's numeric UTC offset instead of HTTP-date's `GMT`.
-    let normalized_xml = xml.replace(" +0000</", " GMT</");
-    let multi_status: ListMultiStatus = reqwest_dav::re_exports::serde_xml_rs::from_str(&normalized_xml)?;
-    multi_status.responses.into_iter().map(ListEntity::try_from).collect()
 }
 
 /// Temporary backup archive that removes itself on drop unless explicitly persisted.

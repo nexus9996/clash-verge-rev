@@ -137,15 +137,11 @@ pub struct WebDavFile {
     pub last_modified: jiff::Timestamp,
 }
 
-impl From<reqwest_dav::list_cmd::ListFile> for WebDavFile {
-    fn from(file: reqwest_dav::list_cmd::ListFile) -> Self {
+impl From<crate::core::webdav::ListFile> for WebDavFile {
+    fn from(file: crate::core::webdav::ListFile) -> Self {
         Self {
             href: file.href,
-            last_modified: file
-                .last_modified
-                .timestamp_nanos_opt()
-                .and_then(|nanos| jiff::Timestamp::from_nanosecond(i128::from(nanos)).ok())
-                .unwrap_or(jiff::Timestamp::UNIX_EPOCH),
+            last_modified: file.last_modified,
         }
     }
 }
