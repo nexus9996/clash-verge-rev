@@ -13,12 +13,24 @@ mod value;
 pub use error::Error;
 pub use value::{Mapping, Number, Value};
 
+/// Parser options chosen to keep `serde_yaml_ng` behavior at migrated call sites.
+fn options() -> serde_saphyr::Options {
+    let mut options = serde_saphyr::Options::default();
+    // YAML 1.1 `yes`/`no`/`on`/`off` stay strings; only `true`/`false` are booleans.
+    options.strict_booleans = true;
+    // `.inf`/`.nan` decode as canonical strings instead of failing the document.
+    options.reject_non_finite_typeless_float = false;
+    // Call sites merge `<<` explicitly (`Value::apply_merge`), so keep the key as data.
+    options.merge_keys = serde_saphyr::MergeKeyPolicy::AsOrdinary;
+    options
+}
+
 /// Deserializes one YAML document from a string.
 pub fn from_str<'de, T>(input: &'de str) -> Result<T, Error>
 where
     T: serde::Deserialize<'de>,
 {
-    serde_saphyr::from_str(input).map_err(Error::Deserialize)
+    serde_saphyr::from_str_with_options(input, options()).map_err(Error::Deserialize)
 }
 
 /// Deserializes one YAML document from bytes.
@@ -26,7 +38,7 @@ pub fn from_slice<'de, T>(input: &'de [u8]) -> Result<T, Error>
 where
     T: serde::Deserialize<'de>,
 {
-    serde_saphyr::from_slice(input).map_err(Error::Deserialize)
+    serde_saphyr::from_slice_with_options(input, options()).map_err(Error::Deserialize)
 }
 
 /// Serializes a value as a YAML document.
