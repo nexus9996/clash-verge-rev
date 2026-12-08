@@ -176,7 +176,9 @@ windows-native-keyring-store = "1"
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-autostart = "3.0.0-alpha.3"
 tauri-plugin-global-shortcut = "3.0.0-alpha.3"
-tauri-plugin-updater = "3.0.0-alpha.3"
+# crates.io alpha.3 still depends on zip 4 (six RUSTSEC advisories); the v3 branch
+# already moves the Windows-only zip dependency to 9.
+tauri-plugin-updater = { git = "https://github.com/tauri-apps/plugins-workspace", rev = "1069850effdbab17e13202c9762e93a6110ba52b" }
 
 [dev-dependencies]
 criterion = { workspace = true }
