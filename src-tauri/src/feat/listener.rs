@@ -29,7 +29,10 @@ pub async fn probe_listener(request: ListenerProbe) -> Result<ListenerProbeOutco
         .context("listener probe task failed")
 }
 
-#[allow(clippy::cognitive_complexity)]
+#[allow(
+    clippy::cognitive_complexity,
+    reason = "the probe keeps every failure mode in one place so the health map stays auditable"
+)]
 pub async fn save_proxy_ports(settings: ProxyPortSettings) -> Result<SaveProxyPortsOutcome> {
     settings.validate()?;
     let _config_write = Config::lock_config_write().await;

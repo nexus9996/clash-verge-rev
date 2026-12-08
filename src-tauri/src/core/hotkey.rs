@@ -235,7 +235,10 @@ impl Hotkey {
     }
 
     /// Register a hotkey with function enum
-    #[allow(clippy::unused_async)]
+    #[allow(
+        clippy::unused_async,
+        reason = "the async signature is shared with the runtime-backed hotkey registration path"
+    )]
     pub async fn register_hotkey_with_function(&self, hotkey: &str, function: HotkeyFunction) -> Result<()> {
         let app_handle = handle::Handle::app_handle();
         let manager = app_handle.global_shortcut();

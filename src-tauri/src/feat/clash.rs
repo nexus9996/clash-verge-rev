@@ -16,7 +16,10 @@ use std::sync::{Arc, LazyLock};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tristr::alias::String;
 
-#[allow(clippy::expect_used)]
+#[allow(
+    clippy::expect_used,
+    reason = "the process-wide TLS config is built once; failure leaves no usable client"
+)]
 static TLS_CONFIG: LazyLock<Arc<rustls::ClientConfig>> =
     LazyLock::new(|| Arc::new(utils::network::build_webpki_rooted_tls_config().expect("Failed to set TLS versions")));
 

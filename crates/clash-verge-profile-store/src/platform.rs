@@ -112,7 +112,7 @@ mod native {
     fn file_info(path: &Path) -> io::Result<BY_HANDLE_FILE_INFORMATION> {
         let file = open_attributes(path)?;
         let mut info = BY_HANDLE_FILE_INFORMATION::default();
-        // The output buffer and file handle remain valid for the call.
+        // SAFETY: The output buffer and file handle remain valid for the call.
         let ok = unsafe { GetFileInformationByHandle(file.as_raw_handle(), &raw mut info) };
         if ok == 0 {
             return Err(io::Error::last_os_error());
@@ -141,19 +141,19 @@ mod native {
     pub(crate) fn supports_redo(root: &Path) -> io::Result<bool> {
         let path = path_wide(root)?;
         let mut volume = vec![0u16; 32_768];
-        // The input is NUL-terminated and the output buffer is writable for the stated length.
+        // SAFETY: The input is NUL-terminated and the output buffer is writable for the stated length.
         let ok = unsafe { GetVolumePathNameW(path.as_ptr(), volume.as_mut_ptr(), volume.len() as u32) };
         if ok == 0 {
             return Err(io::Error::last_os_error());
         }
-        // GetVolumePathNameW returned a NUL-terminated volume root.
+        // SAFETY: GetVolumePathNameW returned a NUL-terminated volume root.
         if unsafe { GetDriveTypeW(volume.as_ptr()) } != DRIVE_FIXED {
             return Ok(false);
         }
 
         let file = open_attributes(root)?;
         let mut filesystem = [0u16; 16];
-        // The handle remains live. Optional outputs are omitted, except for the writable filesystem buffer.
+        // SAFETY: The handle remains live. Optional outputs are omitted, except for the writable filesystem buffer.
         let ok = unsafe {
             GetVolumeInformationByHandleW(
                 file.as_raw_handle(),

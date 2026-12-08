@@ -141,7 +141,11 @@ fn contains_wildcard(value: &str) -> bool {
 }
 
 #[cfg(test)]
-#[allow(clippy::expect_used, clippy::needless_raw_string_hashes)]
+#[allow(
+    clippy::expect_used,
+    clippy::needless_raw_string_hashes,
+    reason = "tests assert by panicking and keep YAML fixtures readable"
+)]
 mod tests {
     use super::{
         may_contain_date_like_scalar, to_mihomo_config_string, to_mihomo_config_string_from_yaml,

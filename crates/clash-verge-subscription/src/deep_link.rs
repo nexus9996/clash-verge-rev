@@ -41,6 +41,7 @@ fn decode_subscription_url(raw_url: &str) -> Cow<'_, str> {
 }
 
 #[cfg(test)]
+#[allow(clippy::expect_used, reason = "tests assert by panicking")]
 mod tests {
     use super::*;
 

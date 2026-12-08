@@ -182,7 +182,7 @@ impl WindowManager {
         Self::set_macos_activation_policy_regular();
 
         // After renderer termination, defer show/focus until reload finishes to avoid a white flash.
-        #[allow(unused_mut)]
+        #[allow(unused_mut, reason = "mut is only needed on macOS where the flag is reassigned")]
         let mut defer_show_to_page_load = false;
         #[cfg(target_os = "macos")]
         if crate::utils::resolve::window::take_webview_needs_reload() {

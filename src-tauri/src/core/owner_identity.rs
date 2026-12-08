@@ -7,7 +7,10 @@ pub(crate) fn current_owner_credentials() -> Result<OwnerCredentials> {
     current_owner_credentials_for_root(&dirs::app_home_dir()?)
 }
 
-#[allow(clippy::unnecessary_wraps)] // Windows SID discovery is fallible; Unix keeps the shared API.
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "Windows SID discovery is fallible; Unix keeps the shared API"
+)]
 pub(crate) fn current_owner_identity() -> Result<OwnerIdentity> {
     #[cfg(unix)]
     return Ok(OwnerIdentity::Unix {

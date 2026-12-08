@@ -17,6 +17,11 @@ description = "Run cargo clippy to lint the code"
 command = "cargo"
 args = ["clippy", "--all-targets", "--all-features", "--", "-D", "warnings"]
 
+[tasks.rust-target-gc]
+description = "Report or compact the Cargo target directory"
+command = "bun"
+args = ["scripts/clean-target.mjs"]
+
 # --- Frontend ---
 
 [tasks.typecheck]

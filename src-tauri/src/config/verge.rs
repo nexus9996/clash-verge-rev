@@ -457,7 +457,10 @@ impl IVerge {
         help::save_yaml(&dirs::verge_path()?, &self, Some("# Clash Verge Config")).await
     }
 
-    #[allow(clippy::cognitive_complexity)]
+    #[allow(
+        clippy::cognitive_complexity,
+        reason = "field-by-field patch merge; splitting it would hide the 1:1 field mapping"
+    )]
     pub fn patch_config(&mut self, patch: &Self) {
         patch_opt_field!(self, patch, app_log_level);
         patch_opt_field!(self, patch, app_log_max_size);

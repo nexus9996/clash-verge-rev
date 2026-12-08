@@ -1,5 +1,8 @@
 mod clash;
-#[allow(clippy::module_inception)]
+#[allow(
+    clippy::module_inception,
+    reason = "the file lives in config/ and owns the Config singleton"
+)]
 mod config;
 pub(crate) mod dns;
 mod encrypt;

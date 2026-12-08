@@ -42,7 +42,10 @@ mod app_init {
 
     /// Setup plugins for the Tauri builder
     pub fn setup_plugins(builder: tauri::Builder) -> tauri::Builder {
-        #[allow(unused_mut)]
+        #[allow(
+            unused_mut,
+            reason = "mut is only needed when the feature-gated plugin is compiled in"
+        )]
         let mut builder = builder
             .plugin(tauri_plugin_clash_verge_sysinfo::init())
             .plugin(tauri_plugin_notification::init())
@@ -214,7 +217,10 @@ pub fn run() -> std::process::ExitCode {
             // Prevent setup panics from aborting across macOS applicationDidFinishLaunching.
             // Keep pre-init separate so window/core/tray startup is still scheduled after a panic.
             if let Err(panic) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                #[allow(clippy::expect_used)]
+                #[allow(
+                    clippy::expect_used,
+                    reason = "the global app handle is set exactly once during setup"
+                )]
                 APP_HANDLE
                     .set(app.app_handle().clone())
                     .expect("failed to set global app handle");
@@ -420,7 +426,10 @@ pub fn run() -> std::process::ExitCode {
             logging!(info, Type::System, "Application exited");
             crate::core::logger::Logger::global().flush_logs();
         }
-        #[allow(unused_variables)]
+        #[allow(
+            unused_variables,
+            reason = "code is only read by the non-lightweight branch"
+        )]
         tauri::RunEvent::ExitRequested { api, code, .. } => {
             if core::lightweight::is_in_lightweight_mode() && !handle::Handle::global().is_exiting() {
                 api.prevent_exit();

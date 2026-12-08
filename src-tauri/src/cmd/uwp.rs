@@ -15,7 +15,10 @@ mod platform {
 mod platform {
     use super::CmdResult;
 
-    #[allow(clippy::unnecessary_wraps)]
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "non-Windows stub keeps the same CmdResult signature as the Windows tool"
+    )]
     pub const fn invoke_uwp_tool() -> CmdResult {
         Ok(())
     }

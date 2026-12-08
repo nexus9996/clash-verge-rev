@@ -149,7 +149,10 @@ impl TrayState {
         Self::default_icon(verge, kind, health)
     }
 
-    #[allow(clippy::missing_const_for_fn)]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "Cow construction and per-platform branches cannot run in a const fn"
+    )]
     fn default_icon(verge: &IVerge, kind: IconKind, health: TrayHealth) -> (bool, Cow<'_, [u8]>) {
         #[cfg(target_os = "macos")]
         {
@@ -203,7 +206,6 @@ impl TrayState {
 }
 
 impl Default for Tray {
-    #[allow(clippy::unwrap_used)]
     fn default() -> Self {
         Self {
             limiter: Limiter::new(Duration::from_millis(TRAY_CLICK_DEBOUNCE_MS), SystemClock),
@@ -1064,7 +1066,6 @@ fn on_tray_icon_event(_tray_icon: &TrayIcon, tray_event: TrayIconEvent) {
             return;
         }
 
-        #[allow(clippy::use_self)]
         if !Tray::global().should_handle_tray_click() {
             return;
         }

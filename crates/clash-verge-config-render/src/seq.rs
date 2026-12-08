@@ -340,11 +340,11 @@ pub fn use_seq(seq: SeqMap, mut config: Mapping, field: &str) -> Mapping {
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[allow(unused_imports)]
+    #[allow(unused_imports, reason = "test helpers are only used by some cases")]
     use serde_yaml_ng::Value;
 
     #[test]
-    #[allow(clippy::expect_used)]
+    #[allow(clippy::expect_used, reason = "tests assert by panicking")]
     fn an_override_file_may_omit_lists() {
         let seq: SeqMap = serde_yaml_ng::from_str("append:\n  - {name: extra}\n").expect("partial override");
 
@@ -354,7 +354,7 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::expect_used)]
+    #[allow(clippy::expect_used, reason = "tests assert by panicking")]
     fn test_custom_proxy_group_choices_survive_subscription_update() {
         let config: Mapping = serde_yaml_ng::from_str(
             r"
@@ -410,8 +410,8 @@ groups:
     }
 
     #[test]
-    #[allow(clippy::unwrap_used)]
-    #[allow(clippy::expect_used)]
+    #[allow(clippy::unwrap_used, reason = "tests assert by panicking")]
+    #[allow(clippy::expect_used, reason = "tests assert by panicking")]
     fn test_delete_proxy_and_references() {
         let config_str = r#"
 proxies:
@@ -489,7 +489,7 @@ proxy-groups:
     }
 
     #[test]
-    #[allow(clippy::expect_used)]
+    #[allow(clippy::expect_used, reason = "tests assert by panicking")]
     fn test_add_new_proxies_to_first_selector_group() {
         let config_str = r#"
 proxies:
@@ -559,7 +559,7 @@ proxy-groups:
     }
 
     #[test]
-    #[allow(clippy::expect_used)]
+    #[allow(clippy::expect_used, reason = "tests assert by panicking")]
     fn test_preserve_non_sequence_proxy_groups() {
         let config_str = r#"
 proxies:
@@ -582,7 +582,7 @@ proxy-groups: "invalid"
     }
 
     #[test]
-    #[allow(clippy::expect_used)]
+    #[allow(clippy::expect_used, reason = "tests assert by panicking")]
     fn fallback_priority_tracks_refreshed_subscription_members() {
         let mut overrides = r"
 prepend: [{name: Local, type: fallback, proxies: [A, C]}]
@@ -645,7 +645,7 @@ fallback-order:
     }
 
     #[test]
-    #[allow(clippy::expect_used)]
+    #[allow(clippy::expect_used, reason = "tests assert by panicking")]
     fn fallback_priority_ranks_numeric_members_in_merged_groups() {
         let overrides =
             "prepend: []\nappend: []\ndelete: []\nfallback-order: {Failover: [222, 111, 1.0, '001', 9007199254740993]}";
@@ -691,7 +691,7 @@ proxy-groups:
     }
 
     #[test]
-    #[allow(clippy::expect_used)]
+    #[allow(clippy::expect_used, reason = "tests assert by panicking")]
     fn fallback_priority_drops_explicit_members_when_switching_to_providers() {
         let overrides = "prepend: []\nappend: []\ndelete: []\nfallback-order: {Failover: [C, A, B]}";
         let providers_only = "proxy-groups: [{name: Failover, type: fallback, use: [provider]}]";

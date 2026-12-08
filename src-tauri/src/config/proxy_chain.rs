@@ -80,7 +80,7 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::expect_used)]
+    #[allow(clippy::expect_used, reason = "tests assert by panicking")]
     fn applying_a_chain_links_hops_to_their_predecessor() {
         let mut config = parse(
             r"
@@ -100,7 +100,7 @@ proxies:
     }
 
     #[test]
-    #[allow(clippy::expect_used)]
+    #[allow(clippy::expect_used, reason = "tests assert by panicking")]
     fn a_rejected_chain_leaves_the_config_untouched() {
         let mut config = parse(
             r"

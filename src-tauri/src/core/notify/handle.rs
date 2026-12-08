@@ -32,7 +32,10 @@ impl Handle {
     }
 
     pub fn app_handle() -> &'static AppHandle {
-        #[allow(clippy::expect_used)]
+        #[allow(
+            clippy::expect_used,
+            reason = "notifications run after setup has installed the app handle"
+        )]
         APP_HANDLE.get().expect("App handle not initialized")
     }
 

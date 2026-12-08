@@ -128,7 +128,10 @@ async fn get_config_values(profile_uid: &str) -> ConfigValues {
     }
 }
 
-#[allow(clippy::cognitive_complexity)]
+#[allow(
+    clippy::cognitive_complexity,
+    reason = "single pass over profile items keeps the fallback order visible"
+)]
 async fn collect_profile_items(profiles: &IProfiles) -> Result<RenderProfile> {
     let current_profile_uid = match profiles.current.clone() {
         Some(uid) => uid,

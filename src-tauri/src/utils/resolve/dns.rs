@@ -163,7 +163,7 @@ async fn run_dns_script(action: DnsScript, guard: MutexGuard<'static, ()>) -> an
 #[cfg(test)]
 mod tests {
     #[test]
-    #[allow(clippy::expect_used)]
+    #[allow(clippy::expect_used, reason = "tests assert by panicking")]
     fn public_dns_follows_tun_and_dns_for_both_modes() {
         for mode in ["fake-ip", "redir-host"] {
             for (tun_enabled, dns_enabled) in [(true, true), (true, false), (false, true), (false, false)] {

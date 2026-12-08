@@ -40,7 +40,10 @@ pub enum FrontendEvent<'a> {
 }
 
 /// Operation associated with a pending failure.
-#[allow(clippy::enum_variant_names)]
+#[allow(
+    clippy::enum_variant_names,
+    reason = "every variant names the operation it failed; the shared suffix keeps serialized names self-describing"
+)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum FailedOperation {

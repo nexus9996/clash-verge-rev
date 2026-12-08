@@ -452,6 +452,7 @@ mod use_sort_tests {
 }
 
 #[cfg(test)]
+#[allow(clippy::expect_used, clippy::panic, reason = "tests assert by panicking")]
 mod tests {
     use super::{
         Arc, AuthoritativeFields, ChainItem, ChainType, Mapping, RenderState, ResultLog, ScriptOutcome,

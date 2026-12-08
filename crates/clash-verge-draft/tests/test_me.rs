@@ -1,3 +1,9 @@
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    reason = "integration tests assert by panicking"
+)]
+
 use std::{
     pin::pin,
     sync::{

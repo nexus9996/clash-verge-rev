@@ -15,7 +15,10 @@ fn main() -> ExitCode {
     let worker_limit = std::cmp::min(default_parallelism, 4);
     let blocking_limit = 2 * worker_limit;
 
-    #[allow(clippy::unwrap_used)]
+    #[allow(
+        clippy::unwrap_used,
+        reason = "a failed Tokio runtime build is fatal before Tauri starts"
+    )]
     let tokio_runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(worker_limit)
         .max_blocking_threads(blocking_limit)
