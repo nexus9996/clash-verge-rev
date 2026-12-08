@@ -68,16 +68,13 @@ jobs:
         run: cargo clippy-all
 
       - name: Install nextest
-        if: matrix.os == 'windows-latest'
         uses: taiki-e/install-action@nextest
 
-      - name: Run Windows security tests
-        if: matrix.os == 'windows-latest'
+      - name: Run tests
         working-directory: ./src-tauri
         run: cargo nextest run --all-features --target ${{ matrix.target }}
 
       - name: Run doctests
-        if: matrix.os == 'windows-latest'
         working-directory: ./src-tauri
         run: cargo test --all-features --target ${{ matrix.target }} --doc
 
