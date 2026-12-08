@@ -37,7 +37,6 @@ identifier = "io.github.clash-verge-rev.clash-verge-rev"
 tauri-build = { version = "3.0.0-alpha.4", features = [] }
 
 [dependencies]
-tempfile = { workspace = true }
 clash-verge-draft = { workspace = true }
 clash-verge-task = { workspace = true }
 clash-verge-media-unlock = { workspace = true }
@@ -65,7 +64,6 @@ keyring-core = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 serde_yaml_ng = { workspace = true }
-granit-parser = "2.2.0"
 tristr = { workspace = true }
 socket2 = { workspace = true }
 warp = { version = "0.4.4", features = ["server"] }
@@ -75,7 +73,6 @@ dirs = "7.0.0"
 dunce = "1.0.5"
 nanoid = "0.5"
 chrono = { workspace = true }
-rquickjs = { version = "0.15", features = ["bindgen"] }
 http-body-util = "0.1.5"
 percent-encoding = "2.3.2"
 reqwest = { workspace = true }
@@ -105,7 +102,7 @@ tracing = { workspace = true }
 tauri-plugin-devtools = { version = "3.0.0-alpha.0", optional = true }
 tauri-plugin-mihomo = { git = "https://github.com/clash-verge-rev/tauri-plugin-mihomo", rev = "7e5d90afca7b9fde172f6e542f5f43078eacee31" }
 async-trait = "0.1.92"
-clash_verge_service_ipc = { git = "https://github.com/clash-verge-rev/clash-verge-service-ipc.git", branch = "main", version = "2.8.2", features = [
+clash_verge_service_ipc = { git = "https://github.com/clash-verge-rev/clash-verge-service-ipc.git", rev = "e4677173b9fba6ec1b904d19bbd3edaf3f6ff6b4", version = "2.8.2", features = [
   "client",
 ] }
 arc-swap = "1.9.5"

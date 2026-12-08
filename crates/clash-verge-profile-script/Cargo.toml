@@ -18,3 +18,7 @@ tristr = { workspace = true }
 
 [lints]
 workspace = true
+
+[package.metadata.cargo-machete]
+# `logging!` expands to `log::<level>!` at the call site, so the caller needs this dependency.
+ignored = ["log"]

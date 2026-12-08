@@ -9,7 +9,7 @@ anyhow = { workspace = true }
 clash-verge-config-render = { workspace = true }
 clash-verge-logging = { workspace = true }
 log = { workspace = true }
-clash_verge_service_ipc = { git = "https://github.com/clash-verge-rev/clash-verge-service-ipc.git", branch = "main", version = "2.8.2", features = [
+clash_verge_service_ipc = { git = "https://github.com/clash-verge-rev/clash-verge-service-ipc.git", rev = "e4677173b9fba6ec1b904d19bbd3edaf3f6ff6b4", version = "2.8.2", features = [
   "client",
 ] }
 serde_yaml_ng = { workspace = true }
@@ -19,3 +19,7 @@ tracing = { workspace = true }
 
 [lints]
 workspace = true
+
+[package.metadata.cargo-machete]
+# `logging!` expands to `log::<level>!` at the call site, so the caller needs this dependency.
+ignored = ["log"]

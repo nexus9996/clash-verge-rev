@@ -15,6 +15,7 @@ target
 .vfox
 .claude
 .zed
+.ohmyrust
 
 # pnpm lockfile from upstream dev; local manages dependencies with bun (bun.lock)
 pnpm-lock.yaml
