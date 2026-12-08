@@ -151,7 +151,7 @@ impl Client {
         ensure_success(self.request(Method::GET, path).send().await?).await
     }
 
-    pub async fn put(&self, path: &str, body: Vec<u8>) -> Result<(), Error> {
+    pub async fn put(&self, path: &str, body: bytes::Bytes) -> Result<(), Error> {
         ensure_success(self.request(Method::PUT, path).body(body).send().await?)
             .await
             .map(|_| ())

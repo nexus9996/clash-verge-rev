@@ -197,15 +197,17 @@ pub async fn list_wevdav_backup() -> Result<Vec<ListFile>> {
 
 pub async fn delete_webdav_backup(filename: String) -> Result<()> {
     let filename = String::from(sanitize_backup_filename(&filename)?);
-    let name = filename.clone();
-    backup::WebDavClient::global().delete(filename).await.map_err(|err| {
-        logging!(
-            error,
-            Type::Backup,
-            "Failed to delete WebDAV backup file {name}: {err:#}"
-        );
-        err
-    })
+    backup::WebDavClient::global()
+        .delete(filename.as_str())
+        .await
+        .map_err(|err| {
+            logging!(
+                error,
+                Type::Backup,
+                "Failed to delete WebDAV backup file {filename}: {err:#}"
+            );
+            err
+        })
 }
 
 const MAX_BACKUP_ENTRIES: usize = 10_000;
@@ -321,18 +323,17 @@ async fn restore_backup_archive(path: PathBuf) -> Result<()> {
 #[tracing::instrument(skip_all, level = "info", fields(filename = %filename))]
 pub async fn restore_webdav_backup(filename: String) -> Result<()> {
     let filename = String::from(sanitize_backup_filename(&filename)?);
-    let name = filename.clone();
     // A remote listing name must never choose the local download path: a hostile entry named
-    // \`verge.yaml\` would otherwise truncate a live app file, and the cleanup guard would delete it.
+    // `verge.yaml` would otherwise truncate a live app file, and the cleanup guard would delete it.
     let backup_storage_path = restore_temp_path()?;
     backup::WebDavClient::global()
-        .download(filename, backup_storage_path.clone())
+        .download(&filename, &backup_storage_path)
         .await
         .map_err(|err| {
             logging!(
                 error,
                 Type::Backup,
-                "Failed to download WebDAV backup file {name}: {err:#}"
+                "Failed to download WebDAV backup file {filename}: {err:#}"
             );
             err
         })?;
@@ -364,7 +365,7 @@ where
     let final_name = namer(file_name.as_str());
     let target_path = backup_dir.join(final_name.as_str());
 
-    if let Err(err) = move_file(temp_file.path().to_path_buf(), target_path.clone()).await {
+    if let Err(err) = move_file(temp_file.path().to_path_buf(), &target_path).await {
         logging!(
             error,
             Type::Backup,
@@ -424,12 +425,12 @@ pub async fn import_local_backup(source: String) -> Result<String> {
     Ok(file_name.to_string().into())
 }
 
-async fn move_file(from: PathBuf, to: PathBuf) -> Result<()> {
+async fn move_file(from: PathBuf, to: &Path) -> Result<()> {
     if let Some(parent) = to.parent() {
         fs::create_dir_all(parent).await?;
     }
 
-    match fs::rename(&from, &to).await {
+    match fs::rename(&from, to).await {
         Ok(_) => Ok(()),
         Err(rename_err) => {
             // Rename can fail across filesystems; fall back to copy then remove.
@@ -438,7 +439,7 @@ async fn move_file(from: PathBuf, to: PathBuf) -> Result<()> {
                 Type::Backup,
                 "Failed to rename backup file directly, fallback to copy/remove: {rename_err}"
             );
-            fs::copy(&from, &to)
+            fs::copy(&from, to)
                 .await
                 .map_err(|err| anyhow!("Failed to copy backup file: {err:#}"))?;
             fs::remove_file(&from)

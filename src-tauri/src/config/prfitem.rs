@@ -226,10 +226,9 @@ pub(crate) async fn download_subscription(url: &str, option: Option<&PrfOption>)
             total: usage.total,
             expire: usage.expire,
         });
-        let filename = document.filename.clone();
+        let filename = document.filename;
         let update_interval_minutes = document.update_interval_minutes;
-        let home = document.home.clone().map(Into::into);
-        drop(document);
+        let home = document.home.map(Into::into);
         Ok::<_, anyhow::Error>(((filename, update_interval_minutes, home, extra), body))
     })
     .await

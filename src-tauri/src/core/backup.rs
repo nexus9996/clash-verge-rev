@@ -191,7 +191,7 @@ impl WebDavClient {
         let client = self.get_client(Operation::Upload).await?;
         let webdav_path: String = format!("{}/{}", dirs::BACKUP_DIR, file_name).into();
 
-        let file_content = fs::read(&file_path).await?;
+        let file_content = bytes::Bytes::from(fs::read(&file_path).await?);
 
         let backoff = ConstantBuilder::default()
             .with_delay(Duration::from_millis(500))
@@ -212,13 +212,13 @@ impl WebDavClient {
         .await
     }
 
-    pub async fn download(&self, filename: String, storage_path: PathBuf) -> Result<(), Error> {
+    pub async fn download(&self, filename: &str, storage_path: &Path) -> Result<(), Error> {
         let client = self.get_client(Operation::Download).await?;
         let path = format!("{}/{}", dirs::BACKUP_DIR, filename);
 
         let fut = async {
             let mut response = client.get(path.as_str()).await?;
-            let mut file = fs::File::create(&storage_path).await?;
+            let mut file = fs::File::create(storage_path).await?;
             let mut downloaded: u64 = 0;
             while let Some(chunk) = response.chunk().await? {
                 downloaded = grow_body_size(downloaded, chunk.len(), MAX_DOWNLOAD_BYTES)?;
@@ -231,11 +231,11 @@ impl WebDavClient {
         match timeout(Duration::from_secs(TIMEOUT_DOWNLOAD), fut).await {
             Ok(Ok(())) => Ok(()),
             Ok(Err(err)) => {
-                let _ = fs::remove_file(&storage_path).await;
+                let _ = fs::remove_file(storage_path).await;
                 Err(err)
             }
             Err(err) => {
-                let _ = fs::remove_file(&storage_path).await;
+                let _ = fs::remove_file(storage_path).await;
                 Err(err.into())
             }
         }
@@ -274,7 +274,7 @@ impl WebDavClient {
         timeout(Duration::from_secs(TIMEOUT_LIST), fut).await?
     }
 
-    pub async fn delete(&self, file_name: String) -> Result<(), Error> {
+    pub async fn delete(&self, file_name: &str) -> Result<(), Error> {
         let client = self.get_client(Operation::Delete).await?;
         let path = format!("{}/{}", dirs::BACKUP_DIR, file_name);
 
