@@ -107,7 +107,7 @@ mod app_init {
     }
 
     /// Setup autostart plugin
-    pub fn setup_autostart(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    pub fn setup_autostart(app: &tauri::App) -> anyhow::Result<()> {
         #[cfg(target_os = "macos")]
         let mut auto_start_plugin_builder = tauri_plugin_autostart::Builder::new();
         #[cfg(not(target_os = "macos"))]
@@ -124,7 +124,7 @@ mod app_init {
     }
 
     /// Setup window state management
-    pub fn setup_window_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    pub fn setup_window_state(app: &tauri::App) -> anyhow::Result<()> {
         logging!(debug, Type::Setup, "初始化窗口状态管理...");
         // Decorations are config-driven (`enable_system_titlebar`); restoring a stale
         // value here would override the builder's `.decorations(...)` on window recreate.

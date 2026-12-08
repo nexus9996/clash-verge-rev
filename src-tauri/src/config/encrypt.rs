@@ -16,7 +16,7 @@ tokio::task_local! {
     static ENCRYPTION_ACTIVE: Cell<bool>;
 }
 
-pub fn encrypt_data(data: &str) -> Result<String, Box<dyn std::error::Error>> {
+pub fn encrypt_data(data: &str) -> anyhow::Result<String> {
     let encryption_key = get_encryption_key()?;
     let cipher = Aes256Gcm::new_from_slice(&encryption_key)?;
 
@@ -25,19 +25,19 @@ pub fn encrypt_data(data: &str) -> Result<String, Box<dyn std::error::Error>> {
 
     let ciphertext = cipher
         .encrypt((&nonce).into(), data.as_bytes())
-        .map_err(|e| format!("Encryption failed: {e}"))?;
+        .map_err(|e| anyhow::anyhow!("Encryption failed: {e}"))?;
 
     let mut combined = nonce.to_vec();
     combined.extend(ciphertext);
     Ok(STANDARD.encode(combined))
 }
 
-pub fn decrypt_data(encrypted: &str) -> Result<String, Box<dyn std::error::Error>> {
+pub fn decrypt_data(encrypted: &str) -> anyhow::Result<String> {
     let encryption_key = get_encryption_key()?;
     let cipher = Aes256Gcm::new_from_slice(&encryption_key)?;
     let data = STANDARD.decode(encrypted)?;
     if data.len() < NONCE_LENGTH {
-        return Err("Invalid encrypted data".into());
+        anyhow::bail!("Invalid encrypted data");
     }
 
     let (nonce, ciphertext) = data.split_at(NONCE_LENGTH);
@@ -45,7 +45,7 @@ pub fn decrypt_data(encrypted: &str) -> Result<String, Box<dyn std::error::Error
 
     let plaintext = cipher
         .decrypt(nonce.into(), ciphertext)
-        .map_err(|e| format!("Decryption failed: {e}"))?;
+        .map_err(|e| anyhow::anyhow!("Decryption failed: {e}"))?;
 
     String::from_utf8(plaintext).map_err(|e| e.into())
 }
@@ -74,9 +74,8 @@ where
 
         match encrypted_opt {
             Some(encrypted) if !encrypted.is_empty() => {
-                let decrypted = decrypt_data(&encrypted).and_then(|json| {
-                    serde_json::from_str(&json).map_err(|error| Box::new(error) as Box<dyn std::error::Error>)
-                });
+                let decrypted =
+                    decrypt_data(&encrypted).and_then(|json| serde_json::from_str(&json).map_err(anyhow::Error::from));
                 match decrypted {
                     Ok(value) => Ok(value),
                     Err(error) => {
