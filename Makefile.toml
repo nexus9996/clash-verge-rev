@@ -17,6 +17,15 @@ description = "Run cargo clippy to lint the code"
 command = "cargo"
 args = ["clippy", "--all-targets", "--all-features", "--", "-D", "warnings"]
 
+# Measured on macOS/aarch64: 88.6s with the system linker, 42.4s with ld64.lld.
+# Kept opt-in because it needs lld on PATH and changes RUSTFLAGS, which rebuilds
+# every dependency the first time it is used.
+[tasks.rust-build-lld]
+description = "Build the app with lld on the link line (requires lld on PATH)"
+env = { RUSTFLAGS = "-C link-arg=-fuse-ld=lld" }
+command = "cargo"
+args = ["build", "--bin", "clash-verge"]
+
 [tasks.rust-target-gc]
 description = "Report or compact the Cargo target directory"
 command = "bun"
