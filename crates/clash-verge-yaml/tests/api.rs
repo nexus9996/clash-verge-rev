@@ -1,0 +1,86 @@
+//! Consumer-facing API parity checks.
+
+use clash_verge_yaml::{Mapping, Number, Sequence, Tag, TaggedValue, Value};
+
+#[test]
+fn indexing_semantics() {
+    let value: Value = clash_verge_yaml::from_str("a:\n  b: [1, 2]\n").unwrap();
+    assert_eq!(value["a"]["b"][0].as_i64(), Some(1));
+    assert_eq!(value["a"]["b"][2], Value::Null);
+    assert_eq!(value["missing"], Value::Null);
+    assert!(value.get("missing").is_none());
+    assert!(value.get(String::from("a")).is_some());
+    assert!(value.get(Value::from("a")).is_some());
+    assert!(value.get(0_usize).is_none());
+}
+
+#[test]
+fn index_mut_builds_nested_mappings() {
+    let mut value = Value::Null;
+    value["a"]["b"] = Value::from(1);
+    assert_eq!(value["a"]["b"].as_i64(), Some(1));
+}
+
+#[test]
+fn mapping_operations() {
+    let mut mapping = Mapping::new();
+    mapping.insert(Value::from("a"), Value::from(1));
+    mapping.insert(Value::from("b"), Value::from(2));
+
+    assert_eq!(mapping.get("a").and_then(Value::as_i64), Some(1));
+    assert_eq!(mapping.get(String::from("a")).and_then(Value::as_i64), Some(1));
+    assert_eq!(mapping.get(Value::from("a")).and_then(Value::as_i64), Some(1));
+    assert!(mapping.contains_key("b"));
+
+    mapping.retain(|_, value| value.as_i64() == Some(1));
+    assert_eq!(mapping.len(), 1);
+    assert_eq!(
+        mapping.shift_remove_entry("a"),
+        Some((Value::from("a"), Value::from(1)))
+    );
+    assert!(mapping.is_empty());
+}
+
+#[test]
+fn into_iterators_own_their_values() {
+    let mut mapping = Mapping::new();
+    mapping.insert(Value::from("a"), Value::from(1));
+    let keys: Vec<_> = mapping.clone().into_keys().collect();
+    assert_eq!(keys, vec![Value::from("a")]);
+    let values: Vec<_> = mapping.into_values().collect();
+    assert_eq!(values, vec![Value::from(1)]);
+}
+
+#[test]
+fn number_and_value_conversions() {
+    assert_eq!(Value::from(1_usize).as_u64(), Some(1));
+    assert_eq!(Value::from(-1_isize).as_i64(), Some(-1));
+    assert_eq!(Number::from(-1_i8).as_i64(), Some(-1));
+    assert_eq!(Number::from(2.5_f64).as_f64(), Some(2.5));
+    assert!(Value::from(vec!["a", "b"])["1"].is_null());
+}
+
+#[test]
+fn tag_equality_and_display() {
+    let tag = Tag::new("Thing");
+    assert_eq!(tag.to_string(), "!Thing");
+    assert_eq!(tag, Tag::new("!Thing"));
+    assert_eq!(tag, "!Thing");
+}
+
+#[test]
+fn tagged_values_serialize_as_a_tagged_key() {
+    let tagged = Value::Tagged(Box::new(TaggedValue {
+        tag: Tag::new("Thing"),
+        value: Value::from(1),
+    }));
+    let rendered = clash_verge_yaml::to_string(&tagged).unwrap();
+    let reparsed: Value = clash_verge_yaml::from_str(&rendered).unwrap();
+    assert_eq!(reparsed["!Thing"].as_u64(), Some(1));
+}
+
+#[test]
+fn sequence_alias_is_exported() {
+    let sequence: Sequence = vec![Value::from(1)];
+    assert_eq!(sequence.as_slice(), &[Value::from(1)]);
+}

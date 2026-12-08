@@ -8,10 +8,17 @@
 //! dependency with this one; call sites keep using `Value` and `Mapping`.
 
 mod error;
+mod index;
+mod tagged;
 mod value;
 
-pub use error::Error;
+pub use error::{Error, MergeError};
+pub use index::{Index, MappingIndex};
+pub use tagged::{Tag, TaggedValue};
 pub use value::{Mapping, Number, Value};
+
+/// A YAML sequence of values.
+pub type Sequence = Vec<Value>;
 
 /// Parser options chosen to keep `serde_yaml_ng` behavior at migrated call sites.
 fn options() -> serde_saphyr::Options {

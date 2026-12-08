@@ -83,6 +83,7 @@ impl From<&clash_verge_yaml::Value> for Canon {
                     .map(|(key, value)| (Self::from(key), Self::from(value)))
                     .collect(),
             ),
+            Value::Tagged(tagged) => Self::Tagged(tagged.tag.to_string(), Box::new(Self::from(&tagged.value))),
         }
     }
 }
@@ -261,4 +262,36 @@ fn mapping_value<'a>(canon: &'a Canon, key: &str) -> &'a Canon {
             _ => None,
         })
         .unwrap_or_else(|| panic!("missing key {key}"))
+}
+
+#[test]
+fn merge_expansion_agrees() {
+    let fixtures = [
+        ("mapping", "base: &b\n  a: 1\n  b: 2\nchild:\n  <<: *b\n  b: 3\n"),
+        (
+            "sequence",
+            "one: &one {a: 1, b: 1}\ntwo: &two {b: 2, c: 2}\nmerged:\n  <<: [*one, *two]\n  c: 3\n",
+        ),
+        (
+            "nested",
+            "outer:\n  inner:\n    base: &b {x: 1}\n    child:\n      <<: *b\n      y: 2\n",
+        ),
+    ];
+    for (name, document) in fixtures {
+        let mut ng: serde_yaml_ng::Value = serde_yaml_ng::from_str(document).unwrap();
+        let mut ours: clash_verge_yaml::Value = clash_verge_yaml::from_str(document).unwrap();
+        ng.apply_merge().unwrap();
+        ours.apply_merge().unwrap();
+        assert_eq!(Canon::from(&ng), Canon::from(&ours), "merged trees differ for {name}");
+    }
+}
+
+#[test]
+fn merge_errors_agree() {
+    for (name, document) in [("scalar", "a:\n  <<: 5\n"), ("sequence_element", "a:\n  <<: [1]\n")] {
+        let mut ng: serde_yaml_ng::Value = serde_yaml_ng::from_str(document).unwrap();
+        let mut ours: clash_verge_yaml::Value = clash_verge_yaml::from_str(document).unwrap();
+        assert!(ng.apply_merge().is_err(), "serde_yaml_ng accepted {name}");
+        assert!(ours.apply_merge().is_err(), "clash-verge-yaml accepted {name}");
+    }
 }

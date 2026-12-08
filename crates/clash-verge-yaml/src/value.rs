@@ -1,5 +1,8 @@
 //! Ordered YAML value model.
 
+use crate::index::{Index, MappingIndex};
+use crate::tagged::TaggedValue;
+use crate::{Error, MergeError};
 use indexmap::IndexMap;
 use serde::de::{MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -148,6 +151,51 @@ impl<'de> Deserialize<'de> for Number {
     }
 }
 
+macro_rules! number_from_unsigned {
+    ($($ty:ty),+ $(,)?) => {
+        $(
+            impl From<$ty> for Number {
+                fn from(value: $ty) -> Self {
+                    Self::PosInt(value as u64)
+                }
+            }
+        )+
+    };
+}
+
+number_from_unsigned!(u8, u16, u32, u64, usize);
+
+macro_rules! number_from_signed {
+    ($($ty:ty),+ $(,)?) => {
+        $(
+            impl From<$ty> for Number {
+                fn from(value: $ty) -> Self {
+                    let value = value as i64;
+                    if value < 0 {
+                        Self::NegInt(value)
+                    } else {
+                        Self::PosInt(value as u64)
+                    }
+                }
+            }
+        )+
+    };
+}
+
+number_from_signed!(i8, i16, i32, i64, isize);
+
+impl From<f32> for Number {
+    fn from(value: f32) -> Self {
+        Self::Float(f64::from(value))
+    }
+}
+
+impl From<f64> for Number {
+    fn from(value: f64) -> Self {
+        Self::Float(value)
+    }
+}
+
 /// Any YAML value.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Value {
@@ -158,6 +206,9 @@ pub enum Value {
     String(String),
     Sequence(Vec<Self>),
     Mapping(Mapping),
+    /// A tagged value. The parser never builds this variant; see
+    /// [`crate::TaggedValue`].
+    Tagged(Box<TaggedValue>),
 }
 
 impl Hash for Value {
@@ -184,6 +235,10 @@ impl Hash for Value {
                 5u8.hash(state);
                 value.hash(state);
             }
+            Self::Tagged(value) => {
+                6u8.hash(state);
+                value.hash(state);
+            }
         }
     }
 }
@@ -192,6 +247,14 @@ impl Value {
     #[must_use]
     pub const fn is_null(&self) -> bool {
         matches!(self, Self::Null)
+    }
+
+    #[must_use]
+    pub const fn as_null(&self) -> Option<()> {
+        match self {
+            Self::Null => Some(()),
+            _ => None,
+        }
     }
 
     #[must_use]
@@ -260,6 +323,21 @@ impl Value {
     }
 
     #[must_use]
+    pub const fn is_i64(&self) -> bool {
+        self.as_i64().is_some()
+    }
+
+    #[must_use]
+    pub const fn is_u64(&self) -> bool {
+        self.as_u64().is_some()
+    }
+
+    #[must_use]
+    pub const fn is_f64(&self) -> bool {
+        matches!(self, Self::Number(Number::Float(_)))
+    }
+
+    #[must_use]
     pub const fn as_str(&self) -> Option<&str> {
         match self {
             Self::String(value) => Some(value.as_str()),
@@ -298,25 +376,108 @@ impl Value {
     }
 
     #[must_use]
-    pub fn get(&self, key: &str) -> Option<&Self> {
-        self.as_mapping()?.get(key)
+    pub fn get<I: Index>(&self, index: I) -> Option<&Self> {
+        index.index_into(self)
     }
 
-    pub fn get_mut(&mut self, key: &str) -> Option<&mut Self> {
-        self.as_mapping_mut()?.get_mut(key)
+    pub fn get_mut<I: Index>(&mut self, index: I) -> Option<&mut Self> {
+        index.index_into_mut(self)
     }
 
     /// Replaces the value with [`Value::Null`] and returns the old one.
     pub fn take(&mut self) -> Self {
         std::mem::take(self)
     }
+
+    /// Strips any wrapper tags.
+    #[must_use]
+    pub(crate) fn untag_ref(&self) -> &Self {
+        let mut current = self;
+        while let Self::Tagged(tagged) = current {
+            current = &tagged.value;
+        }
+        current
+    }
+
+    /// Strips any wrapper tags, mutably.
+    pub(crate) fn untag_mut(&mut self) -> &mut Self {
+        let mut current = self;
+        loop {
+            match current {
+                Self::Tagged(tagged) => current = &mut tagged.value,
+                _ => return current,
+            }
+        }
+    }
+
+    /// Expands `<<` merge keys in this value and its descendants.
+    ///
+    /// Explicit keys win over merged ones; merge sources are applied in order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when a merge source is not a mapping or sequence of
+    /// mappings, mirroring `serde_yaml_ng`.
+    pub fn apply_merge(&mut self) -> Result<(), Error> {
+        let mut stack = vec![self];
+        while let Some(node) = stack.pop() {
+            match node {
+                Self::Mapping(mapping) => {
+                    match mapping.remove("<<") {
+                        Some(Self::Mapping(merge)) => {
+                            for (key, value) in merge {
+                                mapping.entry(key).or_insert(value);
+                            }
+                        }
+                        Some(Self::Sequence(sequence)) => {
+                            for value in sequence {
+                                match value {
+                                    Self::Mapping(merge) => {
+                                        for (key, value) in merge {
+                                            mapping.entry(key).or_insert(value);
+                                        }
+                                    }
+                                    Self::Sequence(_) => {
+                                        return Err(Error::Merge(MergeError::SequenceInMergeElement));
+                                    }
+                                    Self::Tagged(_) => {
+                                        return Err(Error::Merge(MergeError::TaggedInMerge));
+                                    }
+                                    _ => {
+                                        return Err(Error::Merge(MergeError::ScalarInMergeElement));
+                                    }
+                                }
+                            }
+                        }
+                        None => {}
+                        Some(Self::Tagged(_)) => {
+                            return Err(Error::Merge(MergeError::TaggedInMerge));
+                        }
+                        Some(_) => return Err(Error::Merge(MergeError::ScalarInMerge)),
+                    }
+                    stack.extend(mapping.values_mut());
+                }
+                Self::Sequence(sequence) => stack.extend(sequence),
+                Self::Tagged(tagged) => stack.push(&mut tagged.value),
+                _ => {}
+            }
+        }
+        Ok(())
+    }
 }
 
-impl std::ops::Index<&str> for Value {
+impl<I: Index> std::ops::Index<I> for Value {
     type Output = Self;
 
-    fn index(&self, key: &str) -> &Self::Output {
-        self.get(key).unwrap_or(&Self::Null)
+    fn index(&self, index: I) -> &Self::Output {
+        static NULL: Value = Value::Null;
+        index.index_into(self).unwrap_or(&NULL)
+    }
+}
+
+impl<I: Index> std::ops::IndexMut<I> for Value {
+    fn index_mut(&mut self, index: I) -> &mut Self::Output {
+        index.index_or_insert(self)
     }
 }
 
@@ -329,6 +490,7 @@ impl Serialize for Value {
             Self::String(value) => serializer.serialize_str(value),
             Self::Sequence(value) => value.serialize(serializer),
             Self::Mapping(value) => value.serialize(serializer),
+            Self::Tagged(value) => value.serialize(serializer),
         }
     }
 }
@@ -417,7 +579,7 @@ macro_rules! from_int {
     };
 }
 
-from_int!(u8, u16, u32, u64);
+from_int!(u8, u16, u32, u64, usize);
 
 macro_rules! from_negative_int {
     ($($ty:ty),+ $(,)?) => {
@@ -436,7 +598,7 @@ macro_rules! from_negative_int {
     };
 }
 
-from_negative_int!(i8, i16, i32, i64);
+from_negative_int!(i8, i16, i32, i64, isize);
 
 impl From<f32> for Value {
     fn from(value: f32) -> Self {
@@ -480,9 +642,21 @@ impl From<Mapping> for Value {
     }
 }
 
-impl From<Vec<Self>> for Value {
-    fn from(value: Vec<Self>) -> Self {
-        Self::Sequence(value)
+impl<T: Into<Self>> From<Vec<T>> for Value {
+    fn from(value: Vec<T>) -> Self {
+        Self::Sequence(value.into_iter().map(Into::into).collect())
+    }
+}
+
+impl<T: Into<Self> + Clone> From<&[T]> for Value {
+    fn from(value: &[T]) -> Self {
+        Self::Sequence(value.iter().cloned().map(Into::into).collect())
+    }
+}
+
+impl From<std::borrow::Cow<'_, str>> for Value {
+    fn from(value: std::borrow::Cow<'_, str>) -> Self {
+        Self::String(value.into_owned())
     }
 }
 
@@ -500,7 +674,7 @@ impl FromIterator<Self> for Value {
 
 /// Ordered YAML mapping.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Mapping(IndexMap<Value, Value>);
+pub struct Mapping(pub(crate) IndexMap<Value, Value>);
 
 impl Mapping {
     #[must_use]
@@ -513,30 +687,70 @@ impl Mapping {
         Self(IndexMap::with_capacity(capacity))
     }
 
+    pub fn reserve(&mut self, additional: usize) {
+        self.0.reserve(additional);
+    }
+
+    pub fn shrink_to_fit(&mut self) {
+        self.0.shrink_to_fit();
+    }
+
     pub fn insert(&mut self, key: Value, value: Value) -> Option<Value> {
         self.0.insert(key, value)
     }
 
     #[must_use]
-    pub fn get(&self, key: &str) -> Option<&Value> {
-        self.0.get(key)
-    }
-
-    pub fn get_mut(&mut self, key: &str) -> Option<&mut Value> {
-        self.0.get_mut(key)
+    pub fn contains_key<I: MappingIndex>(&self, key: I) -> bool {
+        key.is_key_into(self)
     }
 
     #[must_use]
-    pub fn contains_key(&self, key: &str) -> bool {
-        self.0.contains_key(key)
+    pub fn get<I: MappingIndex>(&self, key: I) -> Option<&Value> {
+        key.index_into(self)
     }
 
-    pub fn remove(&mut self, key: &str) -> Option<Value> {
-        self.0.shift_remove(key)
+    pub fn get_mut<I: MappingIndex>(&mut self, key: I) -> Option<&mut Value> {
+        key.index_into_mut(self)
     }
 
     pub fn entry(&mut self, key: Value) -> indexmap::map::Entry<'_, Value, Value> {
         self.0.entry(key)
+    }
+
+    pub fn remove<I: MappingIndex>(&mut self, key: I) -> Option<Value> {
+        key.shift_remove_from(self)
+    }
+
+    pub fn remove_entry<I: MappingIndex>(&mut self, key: I) -> Option<(Value, Value)> {
+        key.shift_remove_entry_from(self)
+    }
+
+    pub fn swap_remove<I: MappingIndex>(&mut self, key: I) -> Option<Value> {
+        key.swap_remove_from(self)
+    }
+
+    pub fn swap_remove_entry<I: MappingIndex>(&mut self, key: I) -> Option<(Value, Value)> {
+        key.swap_remove_entry_from(self)
+    }
+
+    pub fn shift_remove<I: MappingIndex>(&mut self, key: I) -> Option<Value> {
+        key.shift_remove_from(self)
+    }
+
+    pub fn shift_remove_entry<I: MappingIndex>(&mut self, key: I) -> Option<(Value, Value)> {
+        key.shift_remove_entry_from(self)
+    }
+
+    pub fn retain<F>(&mut self, keep: F)
+    where
+        F: FnMut(&Value, &mut Value) -> bool,
+    {
+        self.0.retain(keep);
+    }
+
+    #[must_use]
+    pub fn capacity(&self) -> usize {
+        self.0.capacity()
     }
 
     #[must_use]
@@ -565,14 +779,20 @@ impl Mapping {
         self.0.keys()
     }
 
+    pub fn into_keys(self) -> impl Iterator<Item = Value> {
+        self.0.into_keys()
+    }
+
     pub fn values(&self) -> impl Iterator<Item = &Value> {
         self.0.values()
     }
-}
 
-impl indexmap::Equivalent<Value> for str {
-    fn equivalent(&self, key: &Value) -> bool {
-        matches!(key, Value::String(value) if value == self)
+    pub fn values_mut(&mut self) -> impl Iterator<Item = &mut Value> {
+        self.0.values_mut()
+    }
+
+    pub fn into_values(self) -> impl Iterator<Item = Value> {
+        self.0.into_values()
     }
 }
 
