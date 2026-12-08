@@ -101,7 +101,7 @@ impl Session {
     #[cfg(feature = "test-support")]
     #[doc(hidden)]
     pub fn snapshot(&self, uid: &str) -> Result<(IProfiles, Vec<u8>)> {
-        let profiles = serde_yaml_ng::from_slice(&fs::read(self.root.join(INDEX))?)?;
+        let profiles = clash_verge_yaml::from_slice(&fs::read(self.root.join(INDEX))?)?;
         let file = body_filename(&profiles, uid)?;
         let body = fs::read(self.root.join(PROFILES).join(file))?;
         Ok((profiles, body))
@@ -180,7 +180,7 @@ impl Session {
         }
         let index_path = self.root.join(INDEX);
         let old_index = fs::read(&index_path)?;
-        let current: IProfiles = serde_yaml_ng::from_slice(&old_index)?;
+        let current: IProfiles = clash_verge_yaml::from_slice(&old_index)?;
         let file = body_filename(candidate, uid)?;
         let new_item = candidate.get_item(uid)?;
         let mut exact = current
@@ -233,7 +233,7 @@ impl Session {
         }
         let index = format!(
             "# Profiles Config for Clash Verge\n\n{}",
-            serde_yaml_ng::to_string(candidate)?
+            clash_verge_yaml::to_string(candidate)?
         );
         let decision = Decision {
             version: 1,
@@ -269,7 +269,7 @@ impl Session {
         let decision = read_decision(&journal.join(DECISION))?;
         let index_next = journal.join(INDEX_NEXT);
         let (index, index_permissions) = verified(&index_next, decision.index_digest)?;
-        let candidate: IProfiles = serde_yaml_ng::from_slice(&index)?;
+        let candidate: IProfiles = clash_verge_yaml::from_slice(&index)?;
         if body_filename(&candidate, &decision.uid)? != decision.file {
             return Err(StoreError::DecisionTargetMismatch);
         }
@@ -309,7 +309,7 @@ impl Session {
                 unshared_body(&profiles_dir, &candidate, &decision.file)?;
                 if !index_installed {
                     let (index, _) = verified(&index_path, decision.old_index_digest)?;
-                    let current = serde_yaml_ng::from_slice(&index)?;
+                    let current = clash_verge_yaml::from_slice(&index)?;
                     unshared_body(&profiles_dir, &current, &decision.file)?;
                 }
                 Ok(())

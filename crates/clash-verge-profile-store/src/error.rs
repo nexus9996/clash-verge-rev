@@ -12,7 +12,7 @@ pub enum StoreError {
         source: io::Error,
     },
     #[error(transparent)]
-    IndexYaml(#[from] serde_yaml_ng::Error),
+    IndexYaml(#[from] clash_verge_yaml::Error),
     #[error(transparent)]
     SerializeDecision(#[from] serde_json::Error),
     #[error("invalid refresh decision")]

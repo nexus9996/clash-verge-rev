@@ -1233,9 +1233,9 @@ name = "clash-verge-profile-store"
 version = "0.1.0"
 dependencies = [
  "clash-verge-profile",
+ "clash-verge-yaml",
  "serde",
  "serde_json",
- "serde_yaml_ng",
  "sha2 0.11.3",
  "tempfile",
  "thiserror 2.0.21",

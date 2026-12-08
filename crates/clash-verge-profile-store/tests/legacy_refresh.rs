@@ -13,14 +13,14 @@ fn refresh_creates_missing_body_for_legacy_index() -> Result<(), clash_verge_pro
         root.join("profiles.yaml"),
         "items:\n- {type: remote, url: 'https://example.invalid/sub'}\n",
     )?;
-    let candidate = serde_yaml_ng::from_str(
+    let candidate = clash_verge_yaml::from_str(
         "items:\n- {uid: assigned, type: remote, url: 'https://example.invalid/sub', file: 'Rnew.yaml', updated: 42}\n",
     )?;
     let body = b"# preserve comments\nproxies: []\n";
     let outcome = Session::open(root)?.commit_refresh("assigned", &candidate, body);
     assert!(matches!(outcome, CommitOutcome::Committed), "{outcome:?}");
 
-    let index: IProfiles = serde_yaml_ng::from_slice(&fs::read(root.join("profiles.yaml"))?)?;
+    let index: IProfiles = clash_verge_yaml::from_slice(&fs::read(root.join("profiles.yaml"))?)?;
     let stored_body = fs::read(root.join("profiles/Rnew.yaml"))?;
     assert_eq!(index.get_item("assigned")?.updated, Some(42));
     assert_eq!(index.get_item("assigned")?.file.as_deref(), Some("Rnew.yaml"));
@@ -38,7 +38,7 @@ fn refresh_allows_an_unrelated_unix_filename() -> Result<(), clash_verge_profile
     fs::write(root.join("profiles/office:old.yaml"), b"local")?;
     let old = "items:\n- {uid: r, type: remote, file: r.yaml, updated: 1}\n- {uid: l, type: local, file: 'office:old.yaml'}\n";
     fs::write(root.join("profiles.yaml"), old)?;
-    let candidate = serde_yaml_ng::from_str(&old.replace("updated: 1", "updated: 2"))?;
+    let candidate = clash_verge_yaml::from_str(&old.replace("updated: 1", "updated: 2"))?;
 
     let outcome = Session::open(root)?.commit_refresh("r", &candidate, b"new");
     assert!(matches!(outcome, CommitOutcome::Committed), "{outcome:?}");
@@ -53,7 +53,7 @@ fn refresh_rejects_legacy_path_alias_before_creating_body() -> Result<(), clash_
     fs::create_dir(root.join("profiles"))?;
     let old = "items:\n- {uid: r, type: remote, file: r.yaml, updated: 1}\n- {uid: l, type: local, file: './r.yaml'}\n";
     fs::write(root.join("profiles.yaml"), old)?;
-    let candidate = serde_yaml_ng::from_str(&old.replace("updated: 1", "updated: 2"))?;
+    let candidate = clash_verge_yaml::from_str(&old.replace("updated: 1", "updated: 2"))?;
 
     let outcome = Session::open(root)?.commit_refresh("r", &candidate, b"new");
     assert!(matches!(
@@ -75,7 +75,7 @@ fn interrupted_creation_reverts_an_aliased_body() -> Result<(), clash_verge_prof
     std::os::unix::fs::symlink("r.yaml", root.join("profiles/alias.yaml"))?;
     let old = "items:\n- {uid: r, type: remote, file: r.yaml, updated: 1}\n- {uid: l, type: local, file: alias.yaml}\n";
     fs::write(root.join("profiles.yaml"), old)?;
-    let candidate = serde_yaml_ng::from_str(&old.replace("updated: 1", "updated: 2"))?;
+    let candidate = clash_verge_yaml::from_str(&old.replace("updated: 1", "updated: 2"))?;
     let outcome = Session::open(root)?.commit_observed("r", &candidate, b"new", &mut |phase| {
         if phase == "body-replaced" {
             return Err(std::io::Error::other("interrupted after body replacement").into());
