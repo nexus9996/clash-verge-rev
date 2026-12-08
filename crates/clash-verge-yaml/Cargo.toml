@@ -10,8 +10,5 @@ ryu = "1"
 serde = { workspace = true }
 serde-saphyr = "3"
 
-[dev-dependencies]
-serde_yaml_ng = { workspace = true }
-
 [lints]
 workspace = true
