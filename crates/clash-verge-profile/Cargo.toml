@@ -12,7 +12,7 @@ tristr = { workspace = true }
 
 [dev-dependencies]
 serde_json = { workspace = true }
-serde_yaml_ng = { workspace = true }
+clash-verge-yaml = { workspace = true }
 
 [lints]
 workspace = true

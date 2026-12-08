@@ -274,7 +274,7 @@ mod tests {
 
     #[test]
     fn old_index_preserves_missing_and_explicit_values() -> Result<(), Box<dyn std::error::Error>> {
-        let mut profiles: IProfiles = serde_yaml_ng::from_str(
+        let mut profiles: IProfiles = clash_verge_yaml::from_str(
             r#"
 current: first
 items:
@@ -306,7 +306,7 @@ items:
             })
         );
         assert_eq!(
-            serde_json::to_value(serde_yaml_ng::from_str::<IProfiles>("{}")?)?,
+            serde_json::to_value(clash_verge_yaml::from_str::<IProfiles>("{}")?)?,
             serde_json::json!({"current": null, "items": null})
         );
         Ok(())
@@ -341,7 +341,7 @@ items:
 
     #[test]
     fn lookup_preview_and_reorder_preserve_duplicate_uid_rules() -> Result<(), Box<dyn std::error::Error>> {
-        let mut profiles: IProfiles = serde_yaml_ng::from_str(
+        let mut profiles: IProfiles = clash_verge_yaml::from_str(
             r#"
 current: duplicate
 items:
@@ -392,7 +392,7 @@ items:
 
     #[test]
     fn delete_plan_preserves_file_order_and_legacy_missing_uid_matching() -> Result<(), Box<dyn std::error::Error>> {
-        let mut profiles: IProfiles = serde_yaml_ng::from_str(
+        let mut profiles: IProfiles = clash_verge_yaml::from_str(
             r"
 items:
   - {uid: active, type: remote, file: first.yaml, option: {merge: owned}}
