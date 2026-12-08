@@ -1,14 +1,19 @@
 //! Ordered YAML value model.
 
-use crate::index::{Index, MappingIndex};
-use crate::tagged::{Tag, TaggedValue};
+pub use crate::index::Index;
+use crate::index::MappingIndex;
+pub use crate::tagged::{Tag, TaggedValue};
 use crate::{Error, MergeError};
 use indexmap::IndexMap;
 use serde::de::{MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use std::cmp::Ordering;
 use std::collections::hash_map::DefaultHasher;
 use std::fmt;
 use std::hash::{Hash, Hasher};
+
+pub use crate::Sequence;
+pub use crate::{from_value, to_value};
 
 /// Numeric scalar.
 #[derive(Clone, Copy, Debug)]
@@ -64,6 +69,41 @@ impl Number {
     #[must_use]
     pub const fn is_f64(self) -> bool {
         matches!(self, Self::Float(_))
+    }
+
+    pub(crate) fn total_cmp(self, other: Self) -> Ordering {
+        match (self, other) {
+            (Self::PosInt(left), Self::PosInt(right)) => left.cmp(&right),
+            (Self::NegInt(left), Self::NegInt(right)) => left.cmp(&right),
+            (Self::NegInt(_), Self::PosInt(_)) => Ordering::Less,
+            (Self::PosInt(_), Self::NegInt(_)) => Ordering::Greater,
+            (Self::Float(left), Self::Float(right)) => left.partial_cmp(&right).unwrap_or_else(|| {
+                if !left.is_nan() {
+                    Ordering::Less
+                } else if !right.is_nan() {
+                    Ordering::Greater
+                } else {
+                    Ordering::Equal
+                }
+            }),
+            (_, Self::Float(_)) => Ordering::Less,
+            (Self::Float(_), _) => Ordering::Greater,
+        }
+    }
+}
+
+impl PartialOrd for Number {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        match (self, other) {
+            (Self::Float(left), Self::Float(right)) => {
+                if left.is_nan() && right.is_nan() {
+                    Some(Ordering::Equal)
+                } else {
+                    left.partial_cmp(right)
+                }
+            }
+            _ => Some(self.total_cmp(*other)),
+        }
     }
 }
 
@@ -200,8 +240,19 @@ impl From<f64> for Number {
     }
 }
 
+impl std::str::FromStr for Number {
+    type Err = Error;
+
+    fn from_str(repr: &str) -> Result<Self, Self::Err> {
+        match crate::from_str::<Value>(repr)? {
+            Value::Number(number) => Ok(number),
+            _ => Err(Error::Message("failed to parse number".into())),
+        }
+    }
+}
+
 /// Any YAML value.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd)]
 pub enum Value {
     #[default]
     Null,
@@ -804,32 +855,98 @@ impl Mapping {
         self.0.clear();
     }
 
-    pub fn iter(&self) -> impl Iterator<Item = (&Value, &Value)> {
+    pub fn iter(&self) -> crate::mapping::Iter<'_> {
         self.0.iter()
     }
 
-    pub fn iter_mut(&mut self) -> impl Iterator<Item = (&Value, &mut Value)> {
+    pub fn iter_mut(&mut self) -> crate::mapping::IterMut<'_> {
         self.0.iter_mut()
     }
 
-    pub fn keys(&self) -> impl Iterator<Item = &Value> {
+    pub fn keys(&self) -> crate::mapping::Keys<'_> {
         self.0.keys()
     }
 
-    pub fn into_keys(self) -> impl Iterator<Item = Value> {
+    pub fn into_keys(self) -> crate::mapping::IntoKeys {
         self.0.into_keys()
     }
 
-    pub fn values(&self) -> impl Iterator<Item = &Value> {
+    pub fn values(&self) -> crate::mapping::Values<'_> {
         self.0.values()
     }
 
-    pub fn values_mut(&mut self) -> impl Iterator<Item = &mut Value> {
+    pub fn values_mut(&mut self) -> crate::mapping::ValuesMut<'_> {
         self.0.values_mut()
     }
 
-    pub fn into_values(self) -> impl Iterator<Item = Value> {
+    pub fn into_values(self) -> crate::mapping::IntoValues {
         self.0.into_values()
+    }
+}
+
+impl PartialOrd for Mapping {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        let mut self_entries: Vec<_> = self.iter().collect();
+        let mut other_entries: Vec<_> = other.iter().collect();
+
+        // Keys are unique, so sorting by key gives a canonical entry order.
+        let by_key = |left: &(&Value, &Value), right: &(&Value, &Value)| total_cmp(left.0, right.0);
+        self_entries.sort_by(by_key);
+        other_entries.sort_by(by_key);
+        self_entries.partial_cmp(&other_entries)
+    }
+}
+
+fn total_cmp(left: &Value, right: &Value) -> Ordering {
+    match (left, right) {
+        (Value::Null, Value::Null) => Ordering::Equal,
+        (Value::Null, _) => Ordering::Less,
+        (_, Value::Null) => Ordering::Greater,
+        (Value::Bool(left), Value::Bool(right)) => left.cmp(right),
+        (Value::Bool(_), _) => Ordering::Less,
+        (_, Value::Bool(_)) => Ordering::Greater,
+        (Value::Number(left), Value::Number(right)) => left.total_cmp(*right),
+        (Value::Number(_), _) => Ordering::Less,
+        (_, Value::Number(_)) => Ordering::Greater,
+        (Value::String(left), Value::String(right)) => left.cmp(right),
+        (Value::String(_), _) => Ordering::Less,
+        (_, Value::String(_)) => Ordering::Greater,
+        (Value::Sequence(left), Value::Sequence(right)) => iter_cmp_by(left.iter(), right.iter(), total_cmp),
+        (Value::Sequence(_), _) => Ordering::Less,
+        (_, Value::Sequence(_)) => Ordering::Greater,
+        (Value::Mapping(left), Value::Mapping(right)) => iter_cmp_by(
+            left.iter(),
+            right.iter(),
+            |(left_key, left_value), (right_key, right_value)| {
+                total_cmp(left_key, right_key).then_with(|| total_cmp(left_value, right_value))
+            },
+        ),
+        (Value::Mapping(_), _) => Ordering::Less,
+        (_, Value::Mapping(_)) => Ordering::Greater,
+        (Value::Tagged(left), Value::Tagged(right)) => left
+            .tag
+            .cmp(&right.tag)
+            .then_with(|| total_cmp(&left.value, &right.value)),
+    }
+}
+
+fn iter_cmp_by<I, F>(left: I, right: I, mut compare: F) -> Ordering
+where
+    I: IntoIterator,
+    F: FnMut(I::Item, I::Item) -> Ordering,
+{
+    let mut left = left.into_iter();
+    let mut right = right.into_iter();
+    loop {
+        match (left.next(), right.next()) {
+            (None, None) => return Ordering::Equal,
+            (None, Some(_)) => return Ordering::Less,
+            (Some(_), None) => return Ordering::Greater,
+            (Some(left), Some(right)) => match compare(left, right) {
+                Ordering::Equal => {}
+                ordering => return ordering,
+            },
+        }
     }
 }
 

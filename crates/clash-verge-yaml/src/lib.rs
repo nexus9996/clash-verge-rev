@@ -9,9 +9,10 @@
 
 mod error;
 mod index;
+pub mod mapping;
 mod partial_eq;
 mod tagged;
-mod value;
+pub mod value;
 mod value_de;
 mod value_ser;
 

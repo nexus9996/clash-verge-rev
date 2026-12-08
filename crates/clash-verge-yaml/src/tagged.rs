@@ -97,7 +97,7 @@ macro_rules! tag_eq_str {
 tag_eq_str!(str, &str, String);
 
 /// A [`Tag`] plus the value it annotates.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Hash)]
 pub struct TaggedValue {
     /// The tag.
     pub tag: Tag,

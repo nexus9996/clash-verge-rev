@@ -146,3 +146,82 @@ fn errors_carry_a_location() {
     assert!(location.column() >= 1);
     assert!(location.index() > 0);
 }
+
+#[test]
+fn number_and_value_ordering() {
+    assert!(Number::from(1) < Number::from(2.0));
+    assert_eq!(
+        Number::Float(f64::NAN).partial_cmp(&Number::Float(f64::NAN)),
+        Some(std::cmp::Ordering::Equal)
+    );
+    assert_eq!(Number::Float(f64::NAN).partial_cmp(&Number::from(1.0)), None);
+    assert!(Value::Null < Value::Bool(false));
+    assert!(Value::String("a".into()) < Value::String("b".into()));
+}
+
+#[test]
+fn mappings_compare_order_independently() {
+    let mut left = Mapping::new();
+    left.insert(Value::from("a"), Value::from(1));
+    left.insert(Value::from("b"), Value::from(2));
+
+    let mut right = Mapping::new();
+    right.insert(Value::from("b"), Value::from(2));
+    right.insert(Value::from("a"), Value::from(1));
+    assert_eq!(left.partial_cmp(&right), Some(std::cmp::Ordering::Equal));
+
+    right.insert(Value::from("c"), Value::from(3));
+    assert_eq!(left.partial_cmp(&right), Some(std::cmp::Ordering::Less));
+}
+
+#[test]
+fn named_mapping_iterators() {
+    let mut mapping = Mapping::new();
+    mapping.insert(Value::from("a"), Value::from(1));
+
+    let entries: clash_verge_yaml::mapping::Iter<'_> = mapping.iter();
+    assert_eq!(entries.count(), 1);
+    let keys: clash_verge_yaml::mapping::Keys<'_> = mapping.keys();
+    assert_eq!(keys.count(), 1);
+    let values: clash_verge_yaml::mapping::Values<'_> = mapping.values();
+    assert_eq!(values.count(), 1);
+    let into_keys: clash_verge_yaml::mapping::IntoKeys = mapping.clone().into_keys();
+    assert_eq!(into_keys.count(), 1);
+}
+
+#[test]
+fn mapping_index_trait_path_is_available() {
+    fn lookup<K: clash_verge_yaml::mapping::Index>(mapping: &Mapping, key: K) -> Option<&Value> {
+        mapping.get(key)
+    }
+
+    let mut mapping = Mapping::new();
+    mapping.insert(Value::from("a"), Value::from(1));
+    assert_eq!(lookup(&mapping, "a").and_then(Value::as_u64), Some(1));
+}
+
+#[test]
+fn number_parses_from_text() {
+    let hex: Number = "0x1F".parse().unwrap();
+    assert_eq!(hex.as_u64(), Some(31));
+
+    let float: Number = "1.5".parse().unwrap();
+    assert_eq!(float.as_f64(), Some(1.5));
+
+    let inf: Number = ".inf".parse().unwrap();
+    assert!(matches!(inf, Number::Float(value) if value.is_infinite()));
+
+    assert!("001".parse::<Number>().is_err());
+    assert!("not a number".parse::<Number>().is_err());
+}
+
+#[test]
+fn value_module_reexports() {
+    let value: clash_verge_yaml::value::Value = Value::Null;
+    assert!(value.is_null());
+    let _: clash_verge_yaml::value::Number = Number::from(1);
+    let _: clash_verge_yaml::value::Sequence = Vec::new();
+    let _: clash_verge_yaml::value::Tag = Tag::new("Thing");
+    let converted = clash_verge_yaml::value::to_value(7u8).unwrap();
+    assert_eq!(converted.as_u64(), Some(7));
+}
