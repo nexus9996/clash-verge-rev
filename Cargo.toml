@@ -17,6 +17,7 @@ members = [
   "crates/clash-verge-config-render",
   "crates/clash-verge-runtime-bundle",
   "crates/clash-verge-profile-script",
+  "crates/clash-verge-yaml",
 ]
 resolver = "2"
 
