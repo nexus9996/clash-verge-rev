@@ -523,12 +523,11 @@ async function resolveServiceBundle() {
     .split(/\r?\n/)
     .find((line) => line.trimStart().startsWith('clash_verge_service_ipc ='))
   const sourcePath = serviceDependency?.match(/\bpath\s*=\s*"([^"]+)"/)?.[1]
-  const git = serviceDependency?.match(/\bgit\s*=\s*"([^"]+)"/)?.[1]
-  const rev = serviceDependency?.match(/\brev\s*=\s*"([^"]+)"/)?.[1]
-  if (sourcePath || (git && rev)) {
-    const source = sourcePath
-      ? ['--path', path.resolve(cwd, 'src-tauri', sourcePath)]
-      : ['--git', git, '--rev', rev]
+  // Only a path dependency points at sources in this checkout. A pinned git
+  // dependency still installs the published per-target archive, so CI never
+  // cross-compiles the service (which rustc's host lld cannot link).
+  if (sourcePath) {
+    const source = ['--path', path.resolve(cwd, 'src-tauri', sourcePath)]
     const targetDirectory = path.join(cwd, 'target', 'bundled-service')
     const installRoot = path.join(targetDirectory, SIDECAR_HOST, 'install')
     const installBin = path.join(installRoot, 'bin')
