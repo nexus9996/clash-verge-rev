@@ -293,6 +293,112 @@ async fn download_from(
 const CHANNEL_STABLE: &str = "stable";
 const CHANNEL_ALPHA: &str = "alpha";
 
+/// Caps that keep a malicious or corrupt installer from reaching the zip extractor.
+#[derive(Clone, Copy)]
+struct InstallerLimits {
+    bytes: usize,
+    entries: usize,
+    entry_bytes: u64,
+    total_bytes: u64,
+}
+
+const INSTALLER_LIMITS: InstallerLimits = InstallerLimits {
+    bytes: 512 * 1024 * 1024,
+    entries: 100_000,
+    entry_bytes: 256 * 1024 * 1024,
+    total_bytes: 1024 * 1024 * 1024,
+};
+
+/// Rejects zip installers that would let the extractor write outside the target,
+/// carry privileged modes, or reserve an oversized buffer. Non-zip payloads
+/// (the macOS and Linux bundles) pass through untouched.
+///
+/// Privileged bits are read from the central directory because the `zip` reader
+/// masks setuid/setgid/sticky out of `unix_mode()`.
+fn guard_installer(bytes: &[u8]) -> Result<()> {
+    guard_installer_with(bytes, INSTALLER_LIMITS)
+}
+
+fn guard_installer_with(bytes: &[u8], limits: InstallerLimits) -> Result<()> {
+    anyhow::ensure!(
+        bytes.len() <= limits.bytes,
+        "installer is {} bytes, over the {} byte cap",
+        bytes.len(),
+        limits.bytes
+    );
+    if !bytes.starts_with(b"PK\x03\x04") {
+        return Ok(());
+    }
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes)).context("installer zip is malformed")?;
+    anyhow::ensure!(
+        archive.len() <= limits.entries,
+        "installer has {} entries, over the {} entry cap",
+        archive.len(),
+        limits.entries
+    );
+    let mut total = 0u64;
+    for index in 0..archive.len() {
+        let entry = archive.by_index(index).context("installer zip entry is unreadable")?;
+        let name = entry.name().context("installer entry name is unreadable")?.into_owned();
+        anyhow::ensure!(
+            !name.contains('\\'),
+            "installer entry {name} uses a Windows path separator"
+        );
+        anyhow::ensure!(
+            entry.enclosed_name().is_some(),
+            "installer entry {name} escapes the extraction root"
+        );
+        anyhow::ensure!(!entry.is_symlink(), "installer entry {name} is a symbolic link");
+        anyhow::ensure!(
+            entry.size() <= limits.entry_bytes,
+            "installer entry {name} declares {} bytes, over the {} byte cap",
+            entry.size(),
+            limits.entry_bytes
+        );
+        total = total.saturating_add(entry.size());
+        anyhow::ensure!(
+            total <= limits.total_bytes,
+            "installer declares {total} uncompressed bytes, over the {} byte cap",
+            limits.total_bytes
+        );
+    }
+    for (mode, flags) in central_directory_headers(bytes).context("installer zip central directory is unreadable")? {
+        anyhow::ensure!(
+            mode & 0o7000 == 0,
+            "installer carries setuid, setgid, or sticky bits (mode {mode:o})"
+        );
+        anyhow::ensure!(
+            flags & 0x0041 == 0,
+            "installer carries an encrypted entry, which updaters never ship"
+        );
+    }
+    Ok(())
+}
+
+/// Reads the Unix mode and encryption flags of every central-directory record,
+/// which keeps the privileged bits the reader masks off.
+fn central_directory_headers(bytes: &[u8]) -> Option<Vec<(u32, u16)>> {
+    let tail = bytes.len().saturating_sub(22 + usize::from(u16::MAX));
+    let eocd = bytes[tail..].windows(4).rposition(|window| window == b"PK\x05\x06")? + tail;
+    let mut cursor = usize::try_from(read_u32(bytes, eocd + 16)?).ok()?;
+    let mut headers = Vec::new();
+    while bytes.get(cursor..cursor + 4) == Some(b"PK\x01\x02") {
+        let record = bytes.get(cursor..cursor + 46)?;
+        let flags = u16::from_le_bytes([record[8], record[9]]);
+        let external_attributes = u32::from_le_bytes([record[38], record[39], record[40], record[41]]);
+        headers.push((external_attributes >> 16, flags));
+        let name_len = usize::from(u16::from_le_bytes([record[28], record[29]]));
+        let extra_len = usize::from(u16::from_le_bytes([record[30], record[31]]));
+        let comment_len = usize::from(u16::from_le_bytes([record[32], record[33]]));
+        cursor += 46 + name_len + extra_len + comment_len;
+    }
+    Some(headers)
+}
+
+fn read_u32(bytes: &[u8], at: usize) -> Option<u32> {
+    Some(u32::from_le_bytes(bytes.get(at..at + 4)?.try_into().ok()?))
+}
+
 #[derive(Debug, Clone, serde::Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateInfo {
@@ -375,6 +481,7 @@ impl SilentUpdater {
     /// re-trigger. A timeout abandons the await, not the detached install task; a successful
     /// Windows install exits the process inside the plugin (#2558).
     async fn install(update: Update, bytes: Vec<u8>) -> Result<()> {
+        guard_installer(&bytes)?;
         Self::delete_cache().await;
         #[cfg(target_os = "linux")]
         let mut install = Self::install_with_core_paused(update, bytes).await?;
@@ -619,7 +726,11 @@ impl SilentUpdater {
 
 #[cfg(test)]
 mod tests {
-    use super::{CHANNEL_ALPHA, CHANNEL_STABLE, is_build_to_stable, rewrite_channel_endpoint};
+    use super::{
+        CHANNEL_ALPHA, CHANNEL_STABLE, InstallerLimits, guard_installer, guard_installer_with, is_build_to_stable,
+        rewrite_channel_endpoint,
+    };
+    use std::io::{Cursor, Write as _};
 
     #[test]
     fn alpha_channel_rewrites_updater_release_endpoints() {
@@ -643,5 +754,88 @@ mod tests {
         assert!(!is_build_to_stable("2.4.3+5", "2.4.4"));
         assert!(!is_build_to_stable("2.4.3", "2.4.3"));
         assert!(!is_build_to_stable("2.4.3-beta+5", "2.4.3"));
+    }
+
+    fn zip_bytes(entries: &[(&str, &[u8])]) -> Vec<u8> {
+        let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        for (name, data) in entries {
+            let options = zip::write::SimpleFileOptions::default();
+            writer.start_file(*name, options).expect("start entry");
+            writer.write_all(data).expect("write entry");
+        }
+        writer.finish().expect("finish zip").into_inner()
+    }
+
+    #[test]
+    fn a_plain_installer_passes() {
+        assert!(guard_installer(&zip_bytes(&[("app/app.exe", b"binary")])).is_ok());
+    }
+
+    #[test]
+    fn a_non_zip_payload_is_passed_through() {
+        assert!(guard_installer(b"not a zip").is_ok());
+    }
+
+    #[test]
+    fn an_entry_that_escapes_the_root_is_rejected() {
+        let bytes = zip_bytes(&[("../escape.exe", b"binary")]);
+        assert!(guard_installer(&bytes).is_err());
+    }
+
+    #[test]
+    fn a_symlink_entry_is_rejected() {
+        let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        writer
+            .add_symlink("link", "/etc/passwd", zip::write::SimpleFileOptions::default())
+            .expect("add symlink");
+        let bytes = writer.finish().expect("finish zip").into_inner();
+        assert!(guard_installer(&bytes).is_err());
+    }
+
+    #[test]
+    fn privileged_mode_bits_are_rejected() {
+        let mut bytes = zip_bytes(&[("app/app.exe", b"binary")]);
+        let central = bytes
+            .windows(4)
+            .position(|window| window == b"PK\x01\x02")
+            .expect("central directory header");
+        bytes[central + 38..central + 42].copy_from_slice(&(0o4755u32 << 16).to_le_bytes());
+        assert!(guard_installer(&bytes).is_err());
+    }
+
+    #[test]
+    fn an_oversized_declared_size_is_rejected() {
+        let bytes = zip_bytes(&[("app/app.exe", &[b'x'; 16])]);
+        let limits = InstallerLimits {
+            bytes: usize::MAX,
+            entries: 10,
+            entry_bytes: 8,
+            total_bytes: u64::MAX,
+        };
+        assert!(guard_installer_with(&bytes, limits).is_err());
+    }
+
+    #[test]
+    fn an_oversized_total_is_rejected() {
+        let bytes = zip_bytes(&[("app/app.exe", &[b'x'; 16])]);
+        let limits = InstallerLimits {
+            bytes: usize::MAX,
+            entries: 10,
+            entry_bytes: u64::MAX,
+            total_bytes: 8,
+        };
+        assert!(guard_installer_with(&bytes, limits).is_err());
+    }
+
+    #[test]
+    fn an_installer_over_the_byte_cap_is_rejected() {
+        let bytes = zip_bytes(&[("app/app.exe", b"binary")]);
+        let limits = InstallerLimits {
+            bytes: 4,
+            entries: 10,
+            entry_bytes: u64::MAX,
+            total_bytes: u64::MAX,
+        };
+        assert!(guard_installer_with(&bytes, limits).is_err());
     }
 }
