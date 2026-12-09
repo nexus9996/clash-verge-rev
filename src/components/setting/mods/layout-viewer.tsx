@@ -145,62 +145,57 @@ export const LayoutViewer = forwardRef<DialogRef>((_, ref) => {
     >
       <span data-settings-dialog="layout-viewer" />
       <List>
-        <Item data-setting-target="settings.components.verge.layout.fields.preferSystemTitlebar">
-          <ListItemText
-            primary={
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                <span>
-                  {t(
-                    'settings.components.verge.layout.fields.enableSystemTitlebar',
-                  )}
-                </span>
-                <TooltipIcon
-                  title={t(
-                    'settings.components.verge.layout.tooltips.enableSystemTitlebar',
-                  )}
-                  sx={{ opacity: '0.7' }}
-                />
-              </Box>
-            }
-          />
-          <GuardState
-            value={verge?.enable_system_titlebar ?? true}
-            valueProps="checked"
-            onCatch={onError}
-            onFormat={onSwitchFormat}
-            onChange={(e) => onChangeData({ enable_system_titlebar: e })}
-            onGuard={async (e) => {
-              await patchVerge({ enable_system_titlebar: e })
-              if (OS === 'linux') {
-                void mutate(() => restartApp(), {
-                  id: 'restart-app',
-                  errorNotice: false,
-                }).catch((error) => {
-                  console.warn('[LayoutViewer] failed to restart app:', error)
-                })
-              } else {
-                const currentWindow = getCurrentWindow()
+        {/* macOS always keeps AppKit's traffic lights, so the toggle only exists on Windows/Linux. */}
+        {OS !== 'macos' && (
+          <Item data-setting-target="settings.components.verge.layout.fields.preferSystemTitlebar">
+            <ListItemText
+              primary={
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                  <span>
+                    {t(
+                      'settings.components.verge.layout.fields.enableSystemTitlebar',
+                    )}
+                  </span>
+                  <TooltipIcon
+                    title={t(
+                      'settings.components.verge.layout.tooltips.enableSystemTitlebar',
+                    )}
+                    sx={{ opacity: '0.7' }}
+                  />
+                </Box>
+              }
+            />
+            <GuardState
+              value={verge?.enable_system_titlebar ?? true}
+              valueProps="checked"
+              onCatch={onError}
+              onFormat={onSwitchFormat}
+              onChange={(e) => onChangeData({ enable_system_titlebar: e })}
+              onGuard={async (e) => {
+                await patchVerge({ enable_system_titlebar: e })
+                if (OS === 'linux') {
+                  void mutate(() => restartApp(), {
+                    id: 'restart-app',
+                    errorNotice: false,
+                  }).catch((error) => {
+                    console.warn('[LayoutViewer] failed to restart app:', error)
+                  })
+                  return
+                }
                 try {
-                  await currentWindow.setDecorations(e)
-                  // macOS clears the Miniaturizable style bit when decorations are disabled; re-enable minimize.
-                  await currentWindow.setMinimizable(true)
-                  if (OS === 'macos' && e) {
-                    // setDecorations rebuilds the NSWindow style mask from scratch, dropping the
-                    // full-size content view bit the overlay title bar set at window creation.
-                    await currentWindow.setTitleBarStyle('overlay')
-                  }
+                  await getCurrentWindow().setDecorations(e)
                 } catch (error) {
                   console.warn(
                     '[LayoutViewer] failed to apply system titlebar setting:',
                     error,
                   )
                 }
-              }
-            }}
-          >
-            <Switch edge="end" />
-          </GuardState>
-        </Item>
+              }}
+            >
+              <Switch edge="end" />
+            </GuardState>
+          </Item>
+        )}
 
         <Item data-setting-target="settings.components.verge.layout.fields.trafficGraph">
           <ListItemText

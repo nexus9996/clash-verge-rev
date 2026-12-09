@@ -1,7 +1,6 @@
-import { Close, CropSquare, FilterNone, Minimize } from '@mui/icons-material'
-import { Box, IconButton } from '@mui/material'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { type PointerEvent, useCallback, useEffect } from 'react'
+import { useTranslation } from 'react-i18next'
 
 import getSystem from '@/utils/get-system'
 import { startWindowDragging } from '@/utils/window-drag'
@@ -55,6 +54,51 @@ export const WindowResizeHandles = ({ maximized }: { maximized: boolean }) => {
   )
 }
 
+type CaptionAction = 'minimize' | 'maximize' | 'close'
+
+// Windows and the common Linux desktop layout share the same order; the size and
+// hover treatment differ per platform in the stylesheet.
+const CAPTION_ACTIONS: CaptionAction[] = ['minimize', 'maximize', 'close']
+
+const CaptionIcon = ({
+  action,
+  maximized,
+}: {
+  action: CaptionAction
+  maximized: boolean
+}) => {
+  if (action === 'minimize') {
+    return (
+      <svg viewBox="0 0 10 10" aria-hidden="true">
+        <path d="M2 5h6" />
+      </svg>
+    )
+  }
+
+  if (action === 'close') {
+    return (
+      <svg viewBox="0 0 10 10" aria-hidden="true">
+        <path d="M2 2l6 6M8 2l-6 6" />
+      </svg>
+    )
+  }
+
+  if (maximized) {
+    return (
+      <svg viewBox="0 0 10 10" aria-hidden="true">
+        <path d="M3.5 1.5h5v5" />
+        <rect x="1.5" y="3.5" width="5" height="5" />
+      </svg>
+    )
+  }
+
+  return (
+    <svg viewBox="0 0 10 10" aria-hidden="true">
+      <rect x="2" y="2" width="6" height="6" />
+    </svg>
+  )
+}
+
 export const WindowControls = ({
   maximized,
   setMaximized,
@@ -62,6 +106,8 @@ export const WindowControls = ({
   maximized: boolean
   setMaximized: (value: boolean) => void
 }) => {
+  const { t } = useTranslation()
+
   const close = useCallback(async () => {
     // Delay one frame so the UI can clear :hover before the window hides.
     await new Promise((resolve) => setTimeout(resolve, 20))
@@ -89,98 +135,32 @@ export const WindowControls = ({
     getCurrentWindow().setMinimizable(true)
   }, [])
 
+  const handlers: Record<CaptionAction, () => void> = {
+    minimize: () => void minimize(),
+    maximize: () => void toggleMaximize(),
+    close: () => void close(),
+  }
+
+  const labels: Record<CaptionAction, string> = {
+    minimize: t('shared.window.minimize'),
+    maximize: t('shared.window.maximize'),
+    close: t('shared.actions.close'),
+  }
+
   return (
-    <Box
-      onMouseDown={startWindowDragging}
-      sx={{
-        display: 'flex',
-        justifyContent: OS === 'macos' ? 'flex-start' : 'flex-end',
-        width: '100%',
-        height: '100%',
-        px: 1,
-        gap: 1,
-        alignItems: 'center',
-        '> button': {
-          cursor: 'default',
-        },
-      }}
-    >
-      {OS === 'macos' && (
-        <>
-          {/* macOS 风格：关闭 → 最小化 → 全屏 */}
-          <IconButton size="small" sx={{ fontSize: 14 }} onClick={close}>
-            <Close fontSize="inherit" color="inherit" />
-          </IconButton>
-          <IconButton size="small" sx={{ fontSize: 14 }} onClick={minimize}>
-            <Minimize fontSize="inherit" color="inherit" />
-          </IconButton>
-          <IconButton
-            size="small"
-            sx={{ fontSize: 14 }}
-            onClick={toggleMaximize}
-          >
-            {maximized ? (
-              <FilterNone fontSize="inherit" color="inherit" />
-            ) : (
-              <CropSquare fontSize="inherit" color="inherit" />
-            )}
-          </IconButton>
-        </>
-      )}
-
-      {OS === 'windows' && (
-        <>
-          {/* Windows 风格：最小化 → 最大化 → 关闭 */}
-          <IconButton size="small" sx={{ fontSize: 16 }} onClick={minimize}>
-            <Minimize fontSize="inherit" color="inherit" />
-          </IconButton>
-          <IconButton
-            size="small"
-            sx={{ fontSize: 16 }}
-            onClick={toggleMaximize}
-          >
-            {maximized ? (
-              <FilterNone fontSize="inherit" color="inherit" />
-            ) : (
-              <CropSquare fontSize="inherit" color="inherit" />
-            )}
-          </IconButton>
-          <IconButton
-            size="small"
-            sx={{ fontSize: 16, ':hover': { bgcolor: 'red', color: 'white' } }}
-            onClick={close}
-          >
-            <Close fontSize="inherit" color="inherit" />
-          </IconButton>
-        </>
-      )}
-
-      {OS === 'linux' && (
-        <>
-          {/* Linux 桌面常见布局（GNOME/KDE 多为：最小化 → 最大化 → 关闭） */}
-          <IconButton size="small" sx={{ fontSize: 16 }} onClick={minimize}>
-            <Minimize fontSize="inherit" color="inherit" />
-          </IconButton>
-          <IconButton
-            size="small"
-            sx={{ fontSize: 16 }}
-            onClick={toggleMaximize}
-          >
-            {maximized ? (
-              <FilterNone fontSize="inherit" color="inherit" />
-            ) : (
-              <CropSquare fontSize="inherit" color="inherit" />
-            )}
-          </IconButton>
-          <IconButton
-            size="small"
-            sx={{ fontSize: 16, ':hover': { bgcolor: 'red', color: 'white' } }}
-            onClick={close}
-          >
-            <Close fontSize="inherit" color="inherit" />
-          </IconButton>
-        </>
-      )}
-    </Box>
+    <div className="caption-controls" onMouseDown={startWindowDragging}>
+      {CAPTION_ACTIONS.map((action) => (
+        <button
+          key={action}
+          type="button"
+          className={`caption-button caption-button--${action}`}
+          aria-label={labels[action]}
+          title={labels[action]}
+          onClick={handlers[action]}
+        >
+          <CaptionIcon action={action} maximized={maximized} />
+        </button>
+      ))}
+    </div>
   )
 }

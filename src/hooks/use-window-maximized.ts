@@ -5,6 +5,7 @@ import debounce from '@/utils/debounce'
 
 export const useWindowMaximized = (enabled: boolean) => {
   const [maximized, setMaximized] = useState(false)
+  const [fullscreen, setFullscreen] = useState(false)
 
   useEffect(() => {
     if (!enabled) return
@@ -12,19 +13,25 @@ export const useWindowMaximized = (enabled: boolean) => {
     const currentWindow = getCurrentWindow()
     let isUnmounted = false
 
-    const syncMaximized = async () => {
+    const syncWindowState = async () => {
       if (isUnmounted) return
       try {
-        setMaximized(await currentWindow.isMaximized())
+        const [nextMaximized, nextFullscreen] = await Promise.all([
+          currentWindow.isMaximized(),
+          currentWindow.isFullscreen(),
+        ])
+        if (isUnmounted) return
+        setMaximized(nextMaximized)
+        setFullscreen(nextFullscreen)
       } catch (error) {
-        console.warn('[useWindowMaximized] 读取最大化状态失败:', error)
+        console.warn('[useWindowMaximized] 读取窗口状态失败:', error)
       }
     }
 
-    void syncMaximized()
+    void syncWindowState()
 
     const unlistenPromise = currentWindow.onResized(
-      debounce(syncMaximized, 300),
+      debounce(syncWindowState, 300),
     )
 
     return () => {
@@ -37,5 +44,6 @@ export const useWindowMaximized = (enabled: boolean) => {
     }
   }, [enabled])
 
-  return { maximized, setMaximized }
+  // The custom frame is hidden in fullscreen, so the state is only read while it is shown.
+  return { maximized, fullscreen, setMaximized }
 }

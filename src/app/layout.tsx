@@ -47,17 +47,21 @@ const Layout = () => {
   const { switchLanguage } = useI18n()
   const navigate = useNavigate()
   const themeReady = useMemo(() => Boolean(theme), [theme])
-  const showCustomTitlebar = verge?.enable_system_titlebar === false
-  const { maximized, setMaximized } = useWindowMaximized(showCustomTitlebar)
+  // macOS always keeps AppKit's traffic lights; the custom frame is Windows/Linux only.
+  const showCustomTitlebar =
+    OS !== 'macos' && verge?.enable_system_titlebar === false
+  const { maximized, fullscreen, setMaximized } =
+    useWindowMaximized(showCustomTitlebar)
+  const showWindowChrome = showCustomTitlebar && !fullscreen
 
   const customTitlebar = useMemo(
     () =>
-      showCustomTitlebar ? (
+      showWindowChrome ? (
         <div className="the_titlebar">
           <WindowControls maximized={maximized} setMaximized={setMaximized} />
         </div>
       ) : null,
-    [showCustomTitlebar, maximized, setMaximized],
+    [showWindowChrome, maximized, setMaximized],
   )
 
   useLoadingOverlay(themeReady)
@@ -114,7 +118,7 @@ const Layout = () => {
       <Paper
         square
         elevation={0}
-        className={`${OS} layout${showCustomTitlebar ? ' layout--custom-frame' : ' layout--native-frame'}${navCollapsed ? ' layout--nav-collapsed' : ''}`}
+        className={`${OS} layout${showWindowChrome ? ' layout--custom-frame' : ' layout--native-frame'}${navCollapsed ? ' layout--nav-collapsed' : ''}`}
         style={{
           borderTopLeftRadius: '0px',
           borderTopRightRadius: '0px',
@@ -141,7 +145,7 @@ const Layout = () => {
             : {},
         ]}
       >
-        {showCustomTitlebar && <WindowResizeHandles maximized={maximized} />}
+        {showWindowChrome && <WindowResizeHandles maximized={maximized} />}
 
         {/* Custom titlebar - rendered only when the system titlebar is not preferred, memoized for performance */}
         {customTitlebar}

@@ -57,6 +57,12 @@ describe('theme tokens', () => {
     expect(variables['--surface-page']).toBe(
       resolveModeSurfaces('light').pageBackground,
     )
+    expect(variables['--chrome-hover']).toBe(
+      resolveModeSurfaces('light').chromeHover,
+    )
+    expect(variables['--chrome-active']).toBe(
+      resolveModeSurfaces('light').chromeActive,
+    )
     expect(variables['--log-highlight']).toBe(
       resolveModeSurfaces('light').logHighlight,
     )

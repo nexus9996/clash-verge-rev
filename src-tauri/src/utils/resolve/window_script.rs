@@ -1,4 +1,9 @@
-pub fn build_window_initial_script(initial_theme_mode: &str, dark_background: &str, light_background: &str) -> String {
+pub fn build_window_initial_script(
+    initial_theme_mode: &str,
+    dark_background: &str,
+    light_background: &str,
+    double_click_action: &str,
+) -> String {
     let theme_mode = match initial_theme_mode {
         "dark" => "dark",
         "light" => "light",
@@ -11,13 +16,25 @@ pub fn build_window_initial_script(initial_theme_mode: &str, dark_background: &s
         darkBg: "{dark_background}",
         lightBg: "{light_background}",
     }};
+    window.__VERGE_CHROME = {{ doubleClickAction: "{double_click_action}" }};
 {script}
 "#,
         theme_mode = theme_mode,
         dark_background = dark_background,
         light_background = light_background,
+        double_click_action = double_click_action,
         script = WINDOW_INITIAL_SCRIPT,
     )
+}
+
+/// Maps the macOS "double-click a window's title bar" preference to the action the
+/// drag region performs. Any unknown or absent value keeps the previous maximize toggle.
+pub fn normalize_double_click_action(preference: Option<&str>) -> &'static str {
+    match preference.map(str::to_ascii_lowercase).as_deref() {
+        Some("minimize") => "minimize",
+        Some("none") | Some("no action") => "none",
+        _ => "toggleMaximize",
+    }
 }
 
 pub const WINDOW_INITIAL_SCRIPT: &str = r##"
@@ -92,3 +109,22 @@ pub const WINDOW_INITIAL_SCRIPT: &str = r##"
 
     console.log('[Tauri] 窗口初始化脚本执行完成');
 "##;
+
+#[cfg(test)]
+mod tests {
+    use super::normalize_double_click_action;
+
+    #[test]
+    fn double_click_action_follows_the_system_preference() {
+        assert_eq!(normalize_double_click_action(Some("Maximize")), "toggleMaximize");
+        assert_eq!(normalize_double_click_action(Some("Minimize")), "minimize");
+        assert_eq!(normalize_double_click_action(Some("None")), "none");
+        assert_eq!(normalize_double_click_action(Some("No Action")), "none");
+    }
+
+    #[test]
+    fn double_click_action_defaults_to_maximize() {
+        assert_eq!(normalize_double_click_action(None), "toggleMaximize");
+        assert_eq!(normalize_double_click_action(Some("Zoom")), "toggleMaximize");
+    }
+}

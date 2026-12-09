@@ -141,6 +141,8 @@ interface ModeSurfaces {
   scrollbarThumb: string
   scrollbarThumbHover: string
   dialogBackground: string
+  chromeHover: string
+  chromeActive: string
 }
 
 const LIGHT_SURFACES: ModeSurfaces = {
@@ -160,6 +162,8 @@ const LIGHT_SURFACES: ModeSurfaces = {
   scrollbarThumb: '#c1c1c1',
   scrollbarThumbHover: '#a1a1a1',
   dialogBackground: '#ffffff',
+  chromeHover: 'rgba(0, 0, 0, 0.06)',
+  chromeActive: 'rgba(0, 0, 0, 0.1)',
 }
 
 const DARK_SURFACES: ModeSurfaces = {
@@ -179,6 +183,8 @@ const DARK_SURFACES: ModeSurfaces = {
   scrollbarThumb: '#555555',
   scrollbarThumbHover: '#666666',
   dialogBackground: '#2E303D',
+  chromeHover: 'rgba(255, 255, 255, 0.08)',
+  chromeActive: 'rgba(255, 255, 255, 0.12)',
 }
 
 const SWITCH_ACTIVE = '#33cf4d'
@@ -232,6 +238,8 @@ export const createThemeCssVariables = ({
     '--surface-card': surfaces.cardBackground,
     '--surface-raised': surfaces.raisedBackground,
     '--surface-page': surfaces.pageBackground,
+    '--chrome-hover': surfaces.chromeHover,
+    '--chrome-active': surfaces.chromeActive,
     '--log-highlight': surfaces.logHighlight,
     '--switch-active': SWITCH_ACTIVE,
     '--switch-thumb': SWITCH_THUMB,

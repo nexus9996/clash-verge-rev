@@ -27,9 +27,31 @@ const INTERACTIVE_TARGETS = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(',')
 
+export type WindowDoubleClickAction = 'toggleMaximize' | 'minimize' | 'none'
+
+/**
+ * Resolves the injected double-click policy. macOS reads the system
+ * "double-click a window's title bar" preference at window creation; every
+ * other platform (and any unexpected value) keeps the maximize toggle.
+ */
+export const resolveDoubleClickAction = (
+  injected: unknown,
+): WindowDoubleClickAction =>
+  injected === 'minimize' || injected === 'none' ? injected : 'toggleMaximize'
+
+const readDoubleClickAction = (): WindowDoubleClickAction => {
+  if (typeof window === 'undefined') return 'toggleMaximize'
+  const chrome = (
+    window as typeof window & {
+      __VERGE_CHROME?: { doubleClickAction?: unknown }
+    }
+  ).__VERGE_CHROME
+  return resolveDoubleClickAction(chrome?.doubleClickAction)
+}
+
 /**
  * Treats the element as a title bar: drags the window from any non-interactive
- * area inside it and toggles maximize on double click. Tauri's
+ * area inside it and performs the platform double-click action. Tauri's
  * `data-tauri-drag-region` only reacts to clicks on the tagged element itself,
  * so compound regions such as page headers use this handler to keep their
  * children draggable as well.
@@ -47,12 +69,21 @@ export const startWindowDragging = (event: MouseEvent<HTMLElement>) => {
   event.preventDefault()
 
   const currentWindow = getCurrentWindow()
-  const action =
-    event.detail === 2
-      ? currentWindow.toggleMaximize()
-      : currentWindow.startDragging()
 
-  void action.catch((error) =>
-    console.warn('[Window] 窗口拖动或缩放失败:', error),
-  )
+  if (event.detail === 2) {
+    const action = readDoubleClickAction()
+    if (action === 'none') return
+    const doubleClick =
+      action === 'minimize'
+        ? currentWindow.minimize()
+        : currentWindow.toggleMaximize()
+    void doubleClick.catch((error) =>
+      console.warn('[Window] 窗口双击操作失败:', error),
+    )
+    return
+  }
+
+  void currentWindow
+    .startDragging()
+    .catch((error) => console.warn('[Window] 窗口拖动失败:', error))
 }

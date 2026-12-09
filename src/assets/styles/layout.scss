@@ -193,6 +193,22 @@
   }
 }
 
+:root {
+  --titlebar-height: 38px;
+  --caption-button-width: 46px;
+}
+
+.windows.layout,
+.unknown.layout {
+  --titlebar-height: 32px;
+  --caption-button-width: 46px;
+}
+
+.linux.layout {
+  --titlebar-height: 40px;
+  --caption-button-width: 40px;
+}
+
 .linux,
 .windows,
 .unknown {
@@ -200,9 +216,8 @@
     .the_titlebar {
       width: 100%;
       display: flex;
-      justify-content: flex-end;
       box-sizing: border-box;
-      height: 36px;
+      height: var(--titlebar-height);
       border-bottom: 1px solid var(--divider-color);
     }
 
@@ -224,19 +239,6 @@
 
 .macos {
   &.layout {
-    .the_titlebar {
-      width: 100%;
-      display: flex;
-      justify-content: flex-start;
-      box-sizing: border-box;
-      height: 36px;
-      border-bottom: 1px solid var(--divider-color);
-    }
-
-    .layout-content__left {
-      padding-top: 10px;
-    }
-
     .layout-content__right .the-content {
       top: 5px;
     }
@@ -246,6 +248,73 @@
       top: 2px;
     }
   }
+}
+
+.caption-controls {
+  display: flex;
+  justify-content: flex-end;
+  align-items: stretch;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+}
+
+.caption-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--caption-button-width);
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  appearance: none;
+  background: transparent;
+  color: inherit;
+  cursor: default;
+
+  svg {
+    width: 10px;
+    height: 10px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1;
+    stroke-linecap: round;
+  }
+
+  &:hover {
+    background: var(--chrome-hover, rgba(0, 0, 0, 0.06));
+  }
+
+  &:active {
+    background: var(--chrome-active, rgba(0, 0, 0, 0.1));
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: -2px;
+  }
+
+  &--close:hover {
+    background: #c42b1c;
+    color: #fff;
+  }
+
+  &--close:active {
+    background: #a32a1b;
+    color: #fff;
+  }
+}
+
+.linux .caption-button svg {
+  width: 12px;
+  height: 12px;
+}
+
+.the-titlebar-spacer {
+  flex: 0 0 var(--titlebar-height);
+  height: var(--titlebar-height);
 }
 
 .layout.layout--nav-collapsed {

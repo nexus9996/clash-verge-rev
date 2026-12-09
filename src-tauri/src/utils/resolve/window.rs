@@ -20,6 +20,32 @@ const DEFAULT_HEIGHT: f64 = 700.0;
 const MINIMAL_WIDTH: f64 = 520.0;
 const MINIMAL_HEIGHT: f64 = 520.0;
 
+/// The custom frame is Windows/Linux only; macOS always keeps AppKit's traffic lights.
+#[cfg(target_os = "macos")]
+const TRAFFIC_LIGHT_INSET_X: f64 = 16.0;
+/// `tao` derives the titlebar height as close-button height + this value, so the value also
+/// sets the lights' vertical center; 19 centers them in the 38px header.
+#[cfg(target_os = "macos")]
+const TRAFFIC_LIGHT_INSET_Y: f64 = 19.0;
+
+/// The macOS "double-click a window's title bar" preference; other platforms keep maximize.
+fn double_click_action() -> &'static str {
+    #[cfg(target_os = "macos")]
+    {
+        use objc2_foundation::{NSString, NSUserDefaults};
+
+        let defaults = NSUserDefaults::standardUserDefaults();
+        let preference = defaults
+            .stringForKey(&NSString::from_str("AppleActionOnDoubleClick"))
+            .map(|value| value.to_string());
+        super::window_script::normalize_double_click_action(preference.as_deref())
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        "toggleMaximize"
+    }
+}
+
 pub fn set_native_window_theme(window: WebviewWindow, theme: &str) -> Result<(), String> {
     let background_color = match theme {
         "dark" => DARK_BACKGROUND_COLOR,
@@ -57,7 +83,8 @@ pub async fn build_new_window() -> Result<WebviewWindow, String> {
 
     let config = Config::verge().await;
     let latest = config.latest_arc();
-    let decorations = latest.enable_system_titlebar.unwrap_or(true);
+    // The custom frame is a Windows/Linux option; macOS always keeps the native traffic lights.
+    let decorations = cfg!(target_os = "macos") || latest.enable_system_titlebar.unwrap_or(true);
     let start_page = latest.start_page.as_deref().unwrap_or("/");
     let initial_theme_mode = match latest.theme_mode.as_deref() {
         Some("dark") => "dark",
@@ -83,7 +110,12 @@ pub async fn build_new_window() -> Result<WebviewWindow, String> {
         LIGHT_BACKGROUND_COLOR
     };
 
-    let initial_script = build_window_initial_script(initial_theme_mode, DARK_BACKGROUND_HEX, LIGHT_BACKGROUND_HEX);
+    let initial_script = build_window_initial_script(
+        initial_theme_mode,
+        DARK_BACKGROUND_HEX,
+        LIGHT_BACKGROUND_HEX,
+        double_click_action(),
+    );
 
     // 首次页面加载是否已经执行过提前 show。只让首次加载在 Started 显示，后续导航（含渲染
     // 进程被终止后的恢复 reload）仍走 Finished 逻辑。
@@ -129,11 +161,16 @@ pub async fn build_new_window() -> Result<WebviewWindow, String> {
 
     #[cfg(target_os = "macos")]
     {
-        // macOS draws its native traffic lights over an overlay title bar,
-        // so the webview fills the whole window without a separate title strip.
+        // Keep AppKit's traffic lights and let the webview fill the window, but center the
+        // lights in the app's 38px header. `traffic_light_position` requires decorations(true),
+        // which macOS always keeps; the runtime setter exists for window re-decoration paths.
         builder = builder
             .title_bar_style(tauri::TitleBarStyle::Overlay)
-            .hidden_title(true);
+            .hidden_title(true)
+            .traffic_light_position(tauri::LogicalPosition::new(
+                TRAFFIC_LIGHT_INSET_X,
+                TRAFFIC_LIGHT_INSET_Y,
+            ));
     }
 
     if let Some(theme) = resolved_theme {

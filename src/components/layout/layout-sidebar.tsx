@@ -9,6 +9,7 @@ import type { NavigationId } from '@/config/navigation'
 import { NAV_ITEMS } from '@/config/navigation'
 import { useNavMenuOrder } from '@/hooks/layout'
 import { useVerge } from '@/hooks/use-verge'
+import getSystem from '@/utils/get-system'
 import { startWindowDragging } from '@/utils/window-drag'
 
 import { LayoutItem } from './layout-item'
@@ -17,6 +18,8 @@ import { NAV_ICONS } from './navigation-icons'
 import { UpdateButton } from './update-button'
 
 type MenuContextPosition = { top: number; left: number }
+
+const OS = getSystem()
 
 interface LayoutSidebarProps {
   isDark: boolean
@@ -122,6 +125,16 @@ export const LayoutSidebar = (props: LayoutSidebarProps) => {
 
   return (
     <div className="layout-content__left">
+      {/* macOS keeps AppKit's traffic lights over the sidebar, so the header row is
+          reserved for them and remains draggable. */}
+      {OS === 'macos' && (
+        <div
+          className="the-titlebar-spacer"
+          onMouseDown={startWindowDragging}
+          aria-hidden="true"
+        />
+      )}
+
       {/* Logo */}
       <div className="the-logo" onMouseDown={startWindowDragging}>
         <div
