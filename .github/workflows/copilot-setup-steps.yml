@@ -58,6 +58,7 @@ jobs:
           key: "bun-shared-stable-${{ runner.os }}-${{ hashFiles('bun.lock') }}"
           restore-keys: |
             bun-shared-stable-${{ runner.os }}-
+
       - name: Install frontend dependencies
         env:
           HUSKY: 0

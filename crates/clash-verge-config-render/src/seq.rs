@@ -198,7 +198,7 @@ pub fn reconcile_groups_override(
     clash_verge_yaml::to_string(&mapping).map(Some)
 }
 
-pub fn use_seq(seq: SeqMap, mut config: Mapping, field: &str) -> Mapping {
+pub(crate) fn use_seq(seq: SeqMap, mut config: Mapping, field: &str) -> Mapping {
     let SeqMap {
         prepend,
         append,

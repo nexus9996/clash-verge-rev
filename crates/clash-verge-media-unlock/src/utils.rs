@@ -1,10 +1,10 @@
 use reqwest::{Client, StatusCode};
 
-pub fn get_local_date_string() -> String {
+pub(crate) fn get_local_date_string() -> String {
     jiff::ZonedDateTime::now().strftime("%Y-%m-%d %H:%M:%S").to_string()
 }
 
-pub fn country_code_to_emoji(country_code: &str) -> String {
+pub(crate) fn country_code_to_emoji(country_code: &str) -> String {
     let uc = country_code.to_ascii_uppercase();
 
     match uc.len() {

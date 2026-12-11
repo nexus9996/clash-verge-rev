@@ -1,7 +1,7 @@
 use clash_verge_yaml::{Mapping, Value};
 use tristr::alias::String;
 
-pub const HANDLE_FIELDS: [&str; 12] = [
+const HANDLE_FIELDS: [&str; 12] = [
     "mode",
     "redir-port",
     "tproxy-port",
@@ -16,7 +16,7 @@ pub const HANDLE_FIELDS: [&str; 12] = [
     "unified-delay",
 ];
 
-pub const DEFAULT_FIELDS: [&str; 5] = ["proxies", "proxy-providers", "proxy-groups", "rule-providers", "rules"];
+const DEFAULT_FIELDS: [&str; 5] = ["proxies", "proxy-providers", "proxy-groups", "rule-providers", "rules"];
 
 fn lowercase_key(key: &str) -> Value {
     let mut key = String::from(key);
@@ -24,7 +24,7 @@ fn lowercase_key(key: &str) -> Value {
     Value::from(key.as_str())
 }
 
-pub fn use_lowercase(config: Mapping) -> Mapping {
+pub(crate) fn use_lowercase(config: Mapping) -> Mapping {
     let mut lowercased = Mapping::new();
 
     for (key, value) in config {
@@ -35,7 +35,7 @@ pub fn use_lowercase(config: Mapping) -> Mapping {
     lowercased
 }
 
-pub fn use_sort(mut config: Mapping) -> Mapping {
+pub(crate) fn use_sort(mut config: Mapping) -> Mapping {
     let mut sorted = Mapping::new();
     HANDLE_FIELDS.into_iter().for_each(|key| {
         let key = Value::from(key);
