@@ -27,7 +27,7 @@
     "shared/**"
   ],
   "rangeStrategy": "replace",
-  "prCreation": "not-pending",
+  "prCreation": "immediate",
   "internalChecksFilter": "strict",
   "packageRules": [
     {

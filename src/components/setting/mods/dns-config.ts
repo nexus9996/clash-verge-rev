@@ -1,5 +1,3 @@
-import * as yaml from 'js-yaml'
-
 export type NameserverPolicy = Record<string, any>
 
 function parseNameserverPolicy(str: string): NameserverPolicy {
@@ -196,17 +194,4 @@ export function buildDnsConfig(values: DnsFormValues) {
   }
 
   return dnsConfig
-}
-
-export function buildDnsYaml(values: DnsFormValues) {
-  const config: Record<string, any> = {}
-
-  const dnsConfig = buildDnsConfig(values)
-  if (Object.keys(dnsConfig).length > 0) {
-    config.dns = dnsConfig
-  }
-
-  config.hosts = parseHosts(values.hosts)
-
-  return yaml.dump(config, { forceQuotes: true })
 }
