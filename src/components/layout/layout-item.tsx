@@ -30,6 +30,7 @@ export const LayoutItem = (props: Props) => {
 
   const effectiveMenuIcon =
     navCollapsed && menu_icon === 'disable' ? 'monochrome' : menu_icon
+  const expandedColorful = !navCollapsed && effectiveMenuIcon === 'colorful'
 
   return (
     <ListItem
@@ -52,6 +53,12 @@ export const LayoutItem = (props: Props) => {
               color: 'text.primary',
               fontWeight: '700',
             },
+          },
+          expandedColorful && {
+            display: 'grid',
+            gridTemplateColumns: '1fr minmax(0, max-content) 1fr',
+            paddingRight: '1px',
+            '& .MuiListItemIcon-root': { minWidth: 'auto', mr: 0.5 },
           },
           ({ palette: { mode, primary, text, common } }) => {
             const bgcolor =
@@ -94,7 +101,9 @@ export const LayoutItem = (props: Props) => {
         <ListItemText
           sx={{
             textAlign: 'center',
-            marginLeft: effectiveMenuIcon === 'disable' ? '' : '-35px',
+            marginLeft:
+              effectiveMenuIcon === 'disable' || expandedColorful ? 0 : '-35px',
+            overflowWrap: expandedColorful ? 'anywhere' : undefined,
           }}
           primary={children}
         />
