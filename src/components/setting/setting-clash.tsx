@@ -85,10 +85,14 @@ const SettingClash = ({ onError }: Props) => {
   }
   const onUpdateGeo = async () => {
     try {
-      await mutate(() => updateGeo(), {
+      const result = await mutate(() => updateGeo(), {
         id: 'update-geo',
         errorNotice: false,
       })
+      if (!result.ok) {
+        showNotice.error('shared.feedback.errors.operationFailed', 3000)
+        return
+      }
       showNotice.success('settings.feedback.notifications.clash.geoDataUpdated')
     } catch (err) {
       showNotice.error(err)

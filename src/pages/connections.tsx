@@ -88,6 +88,22 @@ const orderFunctionMap = ORDER_OPTIONS.reduce<Record<OrderKey, OrderFunc>>(
 )
 
 const EMPTY_CONNECTIONS: IConnectionsItem[] = []
+const EMPTY_CONNECTION_FILTERS: ConnectionFilter[] = []
+const parseConnectionFilters = (value: string): ConnectionFilter[] => {
+  try {
+    const parsed = JSON.parse(value)
+    if (Array.isArray(parsed)) {
+      return parsed.filter(
+        (item): item is ConnectionFilter =>
+          typeof item?.field === 'string' && typeof item?.value === 'string',
+      )
+    }
+  } catch (error) {
+    console.warn('Failed to parse connections-filters', error)
+  }
+  return []
+}
+
 const ConnectionsPage = () => {
   const { t } = useTranslation()
   const pageVisible = useVisibility()
@@ -114,20 +130,7 @@ const ConnectionsPage = () => {
 
   const [connectionFilters, setConnectionFilters] = useLocalStorage<
     ConnectionFilter[]
-  >('connections-filters', [], (value) => {
-    try {
-      const parsed = JSON.parse(value)
-      if (Array.isArray(parsed)) {
-        return parsed.filter(
-          (item): item is ConnectionFilter =>
-            typeof item?.field === 'string' && typeof item?.value === 'string',
-        )
-      }
-    } catch (error) {
-      console.warn('Failed to parse connections-filters', error)
-    }
-    return []
-  })
+  >('connections-filters', EMPTY_CONNECTION_FILTERS, parseConnectionFilters)
 
   const selectedConnections =
     connectionsType === 'active'
@@ -144,7 +147,6 @@ const ConnectionsPage = () => {
     const hasFilters = connectionFilters.length > 0
 
     if (!hasSearch && !hasFilters && !hasFilter) {
-      if (isTableLayout) return selectedConnections
       return orderFunc([...selectedConnections])
     }
 
@@ -161,7 +163,6 @@ const ConnectionsPage = () => {
     return orderFunc ? orderFunc(matchConns) : matchConns
   }, [
     selectedConnections,
-    isTableLayout,
     hasSearch,
     connectionFilters.length,
     connectionFilterMatcher,

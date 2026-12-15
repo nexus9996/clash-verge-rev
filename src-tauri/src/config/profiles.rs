@@ -53,11 +53,18 @@ const SELECTED_NODES_SETTLE_INTERVAL: Duration = Duration::from_secs(1);
 const SELECTED_NODES_FIRST_PASS_BUDGET: Duration = Duration::from_secs(3);
 
 pub(crate) async fn cleanup_profile_files(files: Vec<String>) {
-    let Ok(dir) = dirs::app_profiles_dir() else {
-        return;
-    };
     for file in files {
-        let path = dir.join(file.as_str());
+        let path = match profile_file_path(&file) {
+            Ok(path) => path,
+            Err(error) => {
+                logging!(
+                    warn,
+                    Type::Config,
+                    "Skipped removing invalid profile file {file}: {error:#}"
+                );
+                continue;
+            }
+        };
         if let Err(error) = path.remove_if_exists().await {
             logging!(
                 warn,
@@ -178,7 +185,7 @@ async fn patch_item(profiles: &mut IProfiles, uid: &str, item: &PrfItem) -> Resu
     bail!("failed to find the profile item \"uid:{uid}\"")
 }
 
-fn validate_profile_file(file: &str) -> Result<()> {
+pub(crate) fn validate_profile_file(file: &str) -> Result<()> {
     let mut components = Path::new(file).components();
     if file.is_empty()
         || file.contains('/')
@@ -345,7 +352,7 @@ async fn reconciled_groups_override(
     else {
         return Ok(None);
     };
-    let path = dirs::app_profiles_dir()?.join(file.as_str());
+    let path = profile_file_path(&file)?;
     let overrides = match tokio::fs::read_to_string(&path).await {
         Ok(content) => content,
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
@@ -391,13 +398,14 @@ pub(crate) async fn apply_remote_refresh_safe(
                         .clone()
                         .context("missing profile filename")?;
                     profile_file_path(&file)?;
-                    if let Some((groups_path, content)) =
-                        reconciled_groups_override(&candidate, &uid, &refresh.body).await?
-                    {
-                        help::save_yaml_str(&groups_path, &content, None).await?;
-                    }
+                    let groups_override = reconciled_groups_override(&candidate, &uid, &refresh.body).await?;
                     let candidate = profile_storage::commit_refresh(uid, candidate, refresh.body).await?;
                     *persisted = true;
+                    // Write the Groups override only after the refresh is persisted, so a failed
+                    // commit cannot leave the override ahead of the profile it belongs to.
+                    if let Some((groups_path, content)) = groups_override {
+                        help::save_yaml_str(&groups_path, &content, None).await?;
+                    }
                     Ok((candidate, ()))
                 })
                 .await

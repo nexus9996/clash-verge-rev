@@ -40,7 +40,12 @@ pub struct ValidatedBackup<R: Read + Seek> {
 }
 
 impl<R: Read + Seek> ValidatedBackup<R> {
-    pub fn open(source: R, reserved_names: &[&str]) -> Result<Self, ArchiveError> {
+    pub fn open(
+        source: R,
+        reserved_names: &[&str],
+        allowed_files: &[&str],
+        allowed_directories: &[&str],
+    ) -> Result<Self, ArchiveError> {
         let mut zip = ZipArchive::new(source)?;
         for index in 0..zip.len() {
             let mut entry = zip.by_index(index)?;
@@ -48,7 +53,8 @@ impl<R: Read + Seek> ValidatedBackup<R> {
                 return Err(ArchiveError::Symlink);
             }
             let path = entry.enclosed_name().ok_or(ArchiveError::InvalidPath)?;
-            for component in path.components() {
+            let components: Vec<_> = path.components().collect();
+            for component in &components {
                 let Component::Normal(name) = component else {
                     continue;
                 };
@@ -59,6 +65,24 @@ impl<R: Read + Seek> ValidatedBackup<R> {
                 {
                     return Err(ArchiveError::ReservedEntry);
                 }
+            }
+            let allowed = match components.as_slice() {
+                [Component::Normal(name)] if entry.is_dir() => {
+                    let name = name.to_string_lossy();
+                    allowed_directories.contains(&name.as_ref())
+                }
+                [Component::Normal(name)] if !entry.is_dir() => {
+                    let name = name.to_string_lossy();
+                    allowed_files.contains(&name.as_ref())
+                }
+                [Component::Normal(directory), Component::Normal(_)] if !entry.is_dir() => {
+                    let directory = directory.to_string_lossy();
+                    allowed_directories.contains(&directory.as_ref())
+                }
+                _ => false,
+            };
+            if !allowed {
+                return Err(ArchiveError::InvalidEntry);
             }
             io::copy(&mut entry, &mut io::sink())?;
         }
@@ -98,7 +122,32 @@ mod tests {
         let index = zip.by_index(2)?;
         assert_eq!(index.name()?, "profiles.yaml");
         assert_eq!(index.last_modified(), profile_time);
-        ValidatedBackup::open(source, &[".profile-refresh", ".profile-refresh.lock"])?;
+        ValidatedBackup::open(
+            source,
+            &[".profile-refresh", ".profile-refresh.lock"],
+            &["profiles.yaml"],
+            &["profiles"],
+        )?;
+        Ok(())
+    }
+
+    #[test]
+    fn rejects_entries_outside_the_allowed_layout() -> Result<(), ArchiveError> {
+        let mut writer = BackupWriter::new(Cursor::new(Vec::new()))?;
+        writer.start_file("outside.txt")?.write_all(b"data")?;
+        let source = writer.finish()?;
+        assert!(matches!(
+            ValidatedBackup::open(source, &[], &["profiles.yaml"], &["profiles"]),
+            Err(ArchiveError::InvalidEntry)
+        ));
+
+        let mut writer = BackupWriter::new(Cursor::new(Vec::new()))?;
+        writer.start_profile("nested/file.yaml")?.write_all(b"data")?;
+        let source = writer.finish()?;
+        assert!(matches!(
+            ValidatedBackup::open(source, &[], &["profiles.yaml"], &["profiles"]),
+            Err(ArchiveError::InvalidEntry)
+        ));
         Ok(())
     }
 }

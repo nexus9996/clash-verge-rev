@@ -39,7 +39,7 @@ export const useClashModeController = () => {
     const intent = { mode }
     setOptimistic(intent)
     try {
-      await mutate(() => patchClashMode(mode), {
+      const result = await mutate(() => patchClashMode(mode), {
         id: 'patch-clash-mode',
         onFulfilled: () => {
           void setCacheData(['getClashMode'], mode)
@@ -48,6 +48,7 @@ export const useClashModeController = () => {
           )
         },
       })
+      if (!result.ok) return
     } catch {
       // mutate already reported the failed command.
       return

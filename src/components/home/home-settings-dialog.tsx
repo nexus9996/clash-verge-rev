@@ -12,6 +12,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { useVerge } from '@/hooks/use-verge'
+import { showNotice } from '@/services/notice-service'
 
 // 首页卡片设置接口
 export interface HomeCardsSettings {
@@ -50,8 +51,12 @@ export const HomeSettingsDialog = ({
   }
 
   const handleSave = async () => {
-    await patchVerge({ home_cards: cards })
-    onClose()
+    try {
+      await patchVerge({ home_cards: cards })
+      onClose()
+    } catch (err) {
+      showNotice.error(err)
+    }
   }
 
   return (

@@ -257,10 +257,10 @@ fn eval_in_context(
             .set("__verge_config__", config_json)
             .map_err(|err| format!("Failed to bind config for script: {err}"))?;
 
-        let safe_name = escape_js_string_for_single_quote(name);
-        if safe_name.len() > 1024 {
+        if name.chars().count() > 1024 {
             return Err("Name parameter too long".to_owned());
         }
+        let safe_name = escape_js_string_for_single_quote(name);
 
         let error_flag_literal = format!("{:?}", ERROR_FLAG);
         let code = format!(
@@ -376,10 +376,14 @@ pub fn validate(source: &str) -> Result<(), std::string::String> {
     let result = (|| -> Result<(), std::string::String> {
         let context = Context::full(&runtime).map_err(|err| err.to_string())?;
         context.with(|ctx| {
+            // Mirror execution globals so scripts that use them at the top level validate.
             ctx.eval::<(), _>(
-                "var console = Object.freeze({log(...data){},info(...data){},error(...data){},debug(...data){}});",
+                "var __verge_log__ = function(){}; var __verge_config__ = '{}';"
+                    .as_bytes()
+                    .to_vec(),
             )
             .map_err(|err| err.to_string())?;
+            ctx.eval::<(), _>(CONSOLE_SCRIPT).map_err(|err| err.to_string())?;
             ctx.eval::<(), _>(source.as_bytes().to_vec())
                 .map_err(|err| err.to_string())
         })
@@ -476,6 +480,28 @@ nested:
         );
         let reason = outcome.expect_err("thrown exception should fail the script");
         assert!(reason.contains("Error: boom"), "{reason}");
+    }
+
+    #[test]
+    fn validate_provides_the_execution_globals() {
+        super::validate(
+            r"const config = JSON.parse(globalThis.__verge_config__);
+console.warn(config);
+console.table(config);",
+        )
+        .expect("globals available during execution must also validate");
+    }
+
+    #[test]
+    fn name_limit_counts_characters_not_escaped_bytes() {
+        let name = "中".repeat(342);
+        let (outcome, _logs) = eval_script(
+            "function main(config, profileName) { return config; }",
+            "{}",
+            &name,
+            Duration::from_secs(1),
+        );
+        outcome.expect("multi-byte profile names within the character limit must run");
     }
 
     #[test]

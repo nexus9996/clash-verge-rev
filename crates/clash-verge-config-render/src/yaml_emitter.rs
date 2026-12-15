@@ -81,59 +81,116 @@ fn quote_date_like_strings(yaml: &str) -> Result<String> {
     fields(bytes = yaml.len())
 )]
 fn quote_fake_ip_filter_wildcards(yaml: &str) -> String {
-    let mut result = String::with_capacity(yaml.len());
-    let mut in_fake_ip_filter = false;
-    let mut fake_ip_filter_indent = 0;
-
-    for line in yaml.lines() {
-        let indent = leading_spaces(line);
-        let trimmed = &line[indent..];
-
-        if in_fake_ip_filter && indent <= fake_ip_filter_indent && !trimmed.starts_with("- ") {
-            in_fake_ip_filter = false;
-        }
-
-        if !in_fake_ip_filter && trimmed == "fake-ip-filter:" {
-            in_fake_ip_filter = true;
-            fake_ip_filter_indent = indent;
-            result.push_str(line);
-            result.push('\n');
-            continue;
-        }
-
-        if in_fake_ip_filter && indent >= fake_ip_filter_indent && trimmed.starts_with("- ") {
-            result.push_str(&line[..indent]);
-            result.push_str("- ");
-            push_quoted_wildcard_item(&mut result, &trimmed[2..]);
-            result.push('\n');
-            continue;
-        }
-
-        result.push_str(line);
-        result.push('\n');
+    enum Frame {
+        Mapping {
+            path: Vec<String>,
+            pending_key: Option<String>,
+        },
+        Sequence {
+            path: Vec<String>,
+        },
     }
 
+    fn child_path(frames: &mut [Frame]) -> Vec<String> {
+        match frames.last_mut() {
+            Some(Frame::Mapping { path, pending_key }) => {
+                let mut child = path.clone();
+                child.push(pending_key.take().unwrap_or_default());
+                child
+            }
+            Some(Frame::Sequence { path }) => path.clone(),
+            None => Vec::new(),
+        }
+    }
+
+    let mut replacements: Vec<(std::ops::Range<usize>, String)> = Vec::new();
+    let mut frames: Vec<Frame> = Vec::new();
+    for event in Parser::new_from_str(yaml) {
+        let Ok((event, span)) = event else {
+            return yaml.to_owned();
+        };
+        match event {
+            Event::MappingStart(..) => {
+                let path = child_path(&mut frames);
+                frames.push(Frame::Mapping {
+                    path,
+                    pending_key: None,
+                });
+            }
+            Event::SequenceStart(..) => {
+                let path = child_path(&mut frames);
+                frames.push(Frame::Sequence { path });
+            }
+            Event::MappingEnd | Event::SequenceEnd => {
+                frames.pop();
+            }
+            Event::Scalar(value, style, _, tag) => {
+                let path = match frames.last_mut() {
+                    Some(Frame::Mapping { path, pending_key }) => {
+                        if pending_key.is_none() {
+                            *pending_key = Some(value.as_ref().to_owned());
+                            continue;
+                        }
+                        let mut child = path.clone();
+                        child.push(pending_key.take().unwrap_or_default());
+                        child
+                    }
+                    Some(Frame::Sequence { path }) => path.clone(),
+                    None => Vec::new(),
+                };
+                if !matches!(style, ScalarStyle::Plain)
+                    || tag.is_some()
+                    || !contains_wildcard(value.as_ref())
+                    || path.len() != 2
+                    || path[0] != "dns"
+                    || path[1] != "fake-ip-filter"
+                {
+                    continue;
+                }
+                let Some(range) = span.byte_range() else {
+                    continue;
+                };
+                let Some(raw) = yaml.get(range.clone()) else {
+                    continue;
+                };
+                if raw.contains('\n') {
+                    continue;
+                }
+                let mut quoted = String::with_capacity(raw.len() + 2);
+                quoted.push('\'');
+                for ch in raw.chars() {
+                    if ch == '\'' {
+                        quoted.push('\'');
+                    }
+                    quoted.push(ch);
+                }
+                quoted.push('\'');
+                replacements.push((range, quoted));
+            }
+            Event::Alias(_) => {
+                if let Some(Frame::Mapping { pending_key, .. }) = frames.last_mut() {
+                    pending_key.take();
+                }
+            }
+            _ => {}
+        }
+    }
+
+    if replacements.is_empty() {
+        return yaml.to_owned();
+    }
+    let mut result = String::with_capacity(yaml.len() + replacements.len() * 2);
+    let mut copied = 0;
+    for (range, replacement) in replacements {
+        if range.start < copied || range.end > yaml.len() {
+            return yaml.to_owned();
+        }
+        result.push_str(&yaml[copied..range.start]);
+        result.push_str(&replacement);
+        copied = range.end;
+    }
+    result.push_str(&yaml[copied..]);
     result
-}
-
-fn leading_spaces(line: &str) -> usize {
-    line.len() - line.trim_start_matches(' ').len()
-}
-
-fn push_quoted_wildcard_item(result: &mut String, item: &str) {
-    if item.starts_with('\"') || item.starts_with('\'') || !contains_wildcard(item) {
-        result.push_str(item);
-        return;
-    }
-
-    result.push('\'');
-    for ch in item.chars() {
-        if ch == '\'' {
-            result.push('\'');
-        }
-        result.push(ch);
-    }
-    result.push('\'');
 }
 
 fn contains_wildcard(value: &str) -> bool {
@@ -226,6 +283,17 @@ dns:
         assert!(output.contains("- '.example.com'"));
         assert!(output.contains("- 'time.*.com'"));
         assert!(output.contains("- plain.example.com"));
+    }
+
+    #[test]
+    fn quotes_only_top_level_dns_fake_ip_filter_wildcards() {
+        let input = "dns:\n  fake-ip-filter:\n    - +.market.xiaomi.com\n    - .example.com\nscript: |\n  dns:\n    fake-ip-filter:\n      - +.inside.com\n      - .inside.com\n";
+        let output = to_mihomo_config_string_from_yaml(input);
+
+        assert_eq!(
+            output,
+            "dns:\n  fake-ip-filter:\n    - '+.market.xiaomi.com'\n    - '.example.com'\nscript: |\n  dns:\n    fake-ip-filter:\n      - +.inside.com\n      - .inside.com\n"
+        );
     }
 
     #[test]

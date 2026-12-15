@@ -125,11 +125,14 @@ export const useClash = () => {
   // `mutate` serializes writes with the same id, so concurrent patches queue
   // instead of being dropped by a lock.
   const patchClash = async (patch: Partial<IConfigData>) => {
-    await mutate(() => patchClashConfig(patch), {
+    const result = await mutate(() => patchClashConfig(patch), {
       id: 'patch-clash-config',
       revalidate: [['getRuntimeConfig']],
       errorNotice: false,
     })
+    if (!result.ok) {
+      throw new Error(i18n.t(($) => $.shared.feedback.errors.operationFailed))
+    }
   }
 
   const version = versionData?.meta
@@ -157,11 +160,14 @@ export const useClashInfo = () => {
 
     validatePorts(patch)
 
-    await mutate(() => patchClashConfig(patch), {
+    const result = await mutate(() => patchClashConfig(patch), {
       id: 'patch-clash-info',
       revalidate: [['getClashInfo'], ['getClashConfig']],
       errorNotice: false,
     })
+    if (!result.ok) {
+      throw new Error(i18n.t(($) => $.shared.feedback.errors.operationFailed))
+    }
   }
 
   const invalidateClashConfig = useCallback(

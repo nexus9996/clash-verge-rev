@@ -76,6 +76,17 @@ const SettingVergeBasic = ({ onError }: Props) => {
     mutateVerge((prev) => ({ ...prev, ...patch }))
   }
 
+  const updateStartupScript = async (value: string) => {
+    const previous = startup_script ?? ''
+    onChangeData({ startup_script: value })
+    try {
+      await patchVerge({ startup_script: value })
+    } catch (err) {
+      onChangeData({ startup_script: previous })
+      onError?.(err instanceof Error ? err : new Error(String(err)))
+    }
+  }
+
   const onCopyClashEnv = useCallback(async () => {
     try {
       await mutate(copyClashEnv, {
@@ -250,20 +261,14 @@ const SettingVergeBasic = ({ onError }: Props) => {
                       ],
                     })
                     if (selected) {
-                      onChangeData({ startup_script: `${selected}` })
-                      patchVerge({ startup_script: `${selected}` })
+                      void updateStartupScript(`${selected}`)
                     }
                   }}
                 >
                   {t('settings.components.verge.basic.actions.browse')}
                 </Button>
                 {startup_script && (
-                  <Button
-                    onClick={async () => {
-                      onChangeData({ startup_script: '' })
-                      patchVerge({ startup_script: '' })
-                    }}
-                  >
+                  <Button onClick={() => void updateStartupScript('')}>
                     {t('shared.actions.clear')}
                   </Button>
                 )}

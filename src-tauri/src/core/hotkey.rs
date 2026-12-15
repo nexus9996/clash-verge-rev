@@ -422,14 +422,59 @@ impl Hotkey {
         let old_map = Self::get_map_from_vec(current_hotkeys);
         let new_map = Self::get_map_from_vec(&new_hotkeys);
 
-        let (del, add) = Self::get_diff(old_map, new_map);
+        let (del, add) = Self::get_diff(&old_map, &new_map);
 
-        del.iter().for_each(|key| {
-            let _ = self.unregister(key);
-        });
+        let mut removed = Vec::new();
+        for key in del.iter() {
+            if let Err(err) = self.unregister(key) {
+                for removed_key in removed.into_iter().rev() {
+                    if let Some(func) = old_map.get(removed_key)
+                        && let Err(rollback_err) = self.register(removed_key, func).await
+                    {
+                        logging!(
+                            warn,
+                            Type::Hotkey,
+                            "Failed to restore hotkey {} after update failure: {:?}",
+                            removed_key,
+                            rollback_err
+                        );
+                    }
+                }
+                return Err(err);
+            }
+            removed.push(*key);
+        }
 
+        let mut added: Vec<(&str, &str)> = Vec::new();
         for (key, func) in add.iter() {
-            self.register(key, func).await?;
+            if let Err(err) = self.register(key, func).await {
+                for (added_key, _) in added.iter().rev() {
+                    if let Err(rollback_err) = self.unregister(added_key) {
+                        logging!(
+                            warn,
+                            Type::Hotkey,
+                            "Failed to remove hotkey {} during rollback: {:?}",
+                            added_key,
+                            rollback_err
+                        );
+                    }
+                }
+                for removed_key in removed.iter().rev() {
+                    if let Some(old_func) = old_map.get(removed_key)
+                        && let Err(rollback_err) = self.register(removed_key, old_func).await
+                    {
+                        logging!(
+                            warn,
+                            Type::Hotkey,
+                            "Failed to restore hotkey {} after update failure: {:?}",
+                            removed_key,
+                            rollback_err
+                        );
+                    }
+                }
+                return Err(err);
+            }
+            added.push((*key, *func));
         }
 
         // Update the current hotkeys after all async operations
@@ -455,8 +500,8 @@ impl Hotkey {
     }
 
     fn get_diff<'a>(
-        old_map: HashMap<&'a str, &'a str>,
-        new_map: HashMap<&'a str, &'a str>,
+        old_map: &HashMap<&'a str, &'a str>,
+        new_map: &HashMap<&'a str, &'a str>,
     ) -> (Vec<&'a str>, Vec<(&'a str, &'a str)>) {
         let mut del_list = vec![];
         let mut add_list = vec![];

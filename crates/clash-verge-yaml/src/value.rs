@@ -501,14 +501,10 @@ impl Value {
         while let Some(node) = stack.pop() {
             match node {
                 Self::Mapping(mapping) => {
-                    match mapping.remove("<<") {
-                        Some(Self::Mapping(merge)) => Self::merge_mapping(mapping, merge),
-                        Some(Self::Sequence(sequence)) => Self::merge_sequence(mapping, sequence)?,
-                        None => {}
-                        Some(Self::Tagged(_)) => {
-                            return Err(Error::Merge(MergeError::TaggedInMerge));
-                        }
-                        Some(_) => return Err(Error::Merge(MergeError::ScalarInMerge)),
+                    // A merge source can itself carry `<<`; expand inserted merges too so no
+                    // literal merge key remains in the result.
+                    while let Some(merge) = mapping.remove("<<") {
+                        Self::merge_value(mapping, merge)?;
                     }
                     stack.extend(mapping.values_mut());
                 }
@@ -516,6 +512,16 @@ impl Value {
                 Self::Tagged(tagged) => stack.push(&mut tagged.value),
                 _ => {}
             }
+        }
+        Ok(())
+    }
+
+    fn merge_value(mapping: &mut Mapping, merge: Self) -> Result<(), Error> {
+        match merge {
+            Self::Mapping(merge) => Self::merge_mapping(mapping, merge),
+            Self::Sequence(sequence) => Self::merge_sequence(mapping, sequence)?,
+            Self::Tagged(_) => return Err(Error::Merge(MergeError::TaggedInMerge)),
+            _ => return Err(Error::Merge(MergeError::ScalarInMerge)),
         }
         Ok(())
     }
@@ -1124,5 +1130,26 @@ mod tests {
         let nan = Number::Float(f64::NAN);
         assert_eq!(nan, Number::Float(f64::NAN));
         assert_ne!(Number::Float(0.0), Number::Float(-0.0));
+    }
+
+    #[test]
+    fn apply_merge_expands_nested_merge_sources() -> Result<(), crate::Error> {
+        let mut inner = Mapping::new();
+        inner.insert("y".into(), 1.into());
+        let mut outer = Mapping::new();
+        outer.insert("<<".into(), Value::Mapping(inner));
+        outer.insert("x".into(), 2.into());
+        let mut root = Mapping::new();
+        root.insert("<<".into(), Value::Mapping(outer));
+        root.insert("z".into(), 3.into());
+
+        let mut value = Value::Mapping(root);
+        value.apply_merge()?;
+
+        assert!(!value.as_mapping().expect("mapping").contains_key("<<"));
+        assert_eq!(value["x"].as_i64(), Some(2));
+        assert_eq!(value["y"].as_i64(), Some(1));
+        assert_eq!(value["z"].as_i64(), Some(3));
+        Ok(())
     }
 }

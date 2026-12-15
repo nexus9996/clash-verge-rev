@@ -28,9 +28,11 @@ pub(crate) fn use_lowercase(config: Mapping) -> Mapping {
     let mut lowercased = Mapping::new();
 
     for (key, value) in config {
-        if let Some(key_str) = key.as_str() {
-            lowercased.insert(lowercase_key(key_str), value);
-        }
+        let key = match key.as_str() {
+            Some(key_str) => lowercase_key(key_str),
+            None => key,
+        };
+        lowercased.insert(key, value);
     }
     lowercased
 }
@@ -46,10 +48,15 @@ pub(crate) fn use_sort(mut config: Mapping) -> Mapping {
 
     let mut default_field_values = Mapping::new();
     for (key, value) in config {
-        if let Some(key_str) = key.as_str() {
-            if DEFAULT_FIELDS.contains(&key_str) {
-                default_field_values.insert(key, value);
-            } else if !HANDLE_FIELDS.contains(&key_str) {
+        match key.as_str() {
+            Some(key_str) => {
+                if DEFAULT_FIELDS.contains(&key_str) {
+                    default_field_values.insert(key, value);
+                } else if !HANDLE_FIELDS.contains(&key_str) {
+                    sorted.insert(key, value);
+                }
+            }
+            None => {
                 sorted.insert(key, value);
             }
         }

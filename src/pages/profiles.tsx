@@ -101,6 +101,7 @@ const ProfilePage = () => {
     const unlisten = getCurrentWindow().onDragDropEvent(async (event) => {
       if (event.payload.type !== 'drop') return
       const paths = event.payload.paths
+      let imported = false
 
       for (const file of paths) {
         if (!file.endsWith('.yaml') && !file.endsWith('.yml')) {
@@ -117,17 +118,34 @@ const ProfilePage = () => {
             self_proxy: false,
           },
         } as IProfileItem
-        const data = await readTextFile(file)
-        await mutate(() => createProfile(item, data), {
-          id: 'create-profile',
-          errorNotice: false,
-          revalidate: [['getProfiles']],
-        })
+        try {
+          const data = await readTextFile(file)
+          const result = await mutate(() => createProfile(item, data), {
+            id: 'create-profile',
+            errorNotice: false,
+            revalidate: [['getProfiles']],
+          })
+          if (!result.ok) {
+            showNotice.error('profiles.page.feedback.errors.createFailed', 3000)
+            continue
+          }
+          imported = true
+        } catch (err) {
+          showNotice.error(err, 3000)
+        }
       }
-      await mutate(() => enhanceProfiles(), {
-        id: 'enhance-profiles',
-        errorNotice: false,
-      })
+      if (!imported) return
+      try {
+        const result = await mutate(() => enhanceProfiles(), {
+          id: 'enhance-profiles',
+          errorNotice: false,
+        })
+        if (!result.ok || result.value !== true) {
+          showNotice.error('profiles.page.feedback.errors.enhanceFailed', 3000)
+        }
+      } catch (err) {
+        showNotice.error(err, 3000)
+      }
     })
 
     return () => {
@@ -307,10 +325,15 @@ const ProfilePage = () => {
     if (activeId == null || overId == null || activeId === overId) return
 
     try {
-      await mutate(() => reorderProfile(activeId, overId), {
+      const result = await mutate(() => reorderProfile(activeId, overId), {
         id: 'reorder-profile',
         errorNotice: false,
       })
+      if (!result.ok) {
+        setProfileDndRevision((revision) => revision + 1)
+        showNotice.error('profiles.page.feedback.errors.reorderFailed', 3000)
+        return
+      }
       mutateProfiles()
     } catch (error) {
       setProfileDndRevision((revision) => revision + 1)
@@ -335,7 +358,10 @@ const ProfilePage = () => {
         id: 'enhance-profiles',
         errorNotice: false,
       })
-      if (!(result.ok && result.value === true)) return
+      if (!result.ok || result.value !== true) {
+        showNotice.error('profiles.page.feedback.errors.enhanceFailed', 3000)
+        return
+      }
       mutateLogs()
       if (notifySuccess) {
         showNotice.success(
@@ -354,10 +380,14 @@ const ProfilePage = () => {
     const current = profiles.current === uid
     try {
       setActivatings([...(current ? currentActivatings() : []), uid])
-      await mutate(() => deleteProfile(uid), {
+      const result = await mutate(() => deleteProfile(uid), {
         id: 'delete-profile',
         errorNotice: false,
       })
+      if (!result.ok) {
+        showNotice.error('profiles.page.feedback.errors.deleteFailed', 3000)
+        return
+      }
       mutateProfiles()
       mutateLogs()
     } catch (err) {
@@ -384,10 +414,14 @@ const ProfilePage = () => {
       const updateOne = async (uid: string) => {
         try {
           // Per-uid id: the worker pool must not dedupe distinct subscriptions.
-          await mutate(() => updateProfile(uid), {
+          const result = await mutate(() => updateProfile(uid), {
             id: `update-profile:${uid}`,
             errorNotice: false,
           })
+          if (!result.ok) {
+            console.error(`更新订阅 ${uid} 失败: busy`)
+            return
+          }
           throttleMutate()
         } catch (err) {
           console.error(`更新订阅 ${uid} 失败:`, err)
@@ -405,6 +439,7 @@ const ProfilePage = () => {
         const active = Math.min(PROFILE_UPDATE_WORKER_LIMIT, uids.length)
         await Promise.allSettled(Array.from({ length: active }, worker))
       } finally {
+        throttleMutate.cancel()
         setLoadingProfiles(uids, false)
         void mutateProfiles()
       }

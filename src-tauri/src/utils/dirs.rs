@@ -216,10 +216,34 @@ pub fn get_encryption_key() -> Result<Vec<u8>> {
         Ok(key)
     };
     let write_key = |key: &[u8]| -> Result<()> {
+        use std::io::Write as _;
+
         if let Some(parent) = key_path.parent() {
             fs::create_dir_all(parent).map_err(|e| anyhow::anyhow!("Failed to create key directory: {}", e))?;
         }
-        fs::write(&key_path, key).map_err(|e| anyhow::anyhow!("Failed to save encryption key: {}", e))?;
+        let temp_path = key_path.with_extension("tmp");
+        let write_result = (|| -> Result<()> {
+            let mut options = fs::OpenOptions::new();
+            options.write(true).create(true).truncate(true);
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::OpenOptionsExt as _;
+                options.mode(0o600);
+            }
+            let mut file = options
+                .open(&temp_path)
+                .map_err(|e| anyhow::anyhow!("Failed to save encryption key: {}", e))?;
+            file.write_all(key)
+                .and_then(|()| file.sync_all())
+                .map_err(|e| anyhow::anyhow!("Failed to save encryption key: {}", e))?;
+            drop(file);
+            fs::rename(&temp_path, &key_path).map_err(|e| anyhow::anyhow!("Failed to save encryption key: {}", e))?;
+            Ok(())
+        })();
+        if write_result.is_err() {
+            let _ = fs::remove_file(&temp_path);
+        }
+        write_result?;
         Ok(())
     };
 
@@ -236,6 +260,11 @@ pub fn get_encryption_key() -> Result<Vec<u8>> {
                 "Encryption key is invalid ({} bytes, expected 32); generating a new key",
                 key.len()
             );
+            let backup_path = key_path.with_extension("invalid");
+            let _ = fs::remove_file(&backup_path);
+            fs::rename(&key_path, &backup_path).map_err(|e| {
+                anyhow::anyhow!("Failed to preserve invalid encryption key at {:?}: {}", backup_path, e)
+            })?;
             let key = generate_key()?;
             write_key(&key)?;
             key

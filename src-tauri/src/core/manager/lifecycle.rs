@@ -5,6 +5,7 @@ use crate::core::manager::CLASH_LOGGER;
 use crate::core::proxy_control::{self, SysproxyFailure};
 use crate::core::service::{SERVICE_MANAGER, ServiceStatus};
 use anyhow::Result;
+use clash_verge_draft::DraftTransaction;
 use clash_verge_logging::{Type, logging};
 use std::{mem::DropGuard, path::Path};
 use tristr::alias::String;
@@ -841,13 +842,17 @@ impl CoreManager {
             crate::core::service::ensure_approved_core(&core_path).await?;
         }
 
-        Config::verge().await.edit_draft(|d| {
+        let _config_write = Config::lock_config_write().await;
+        let verge = Config::verge().await;
+        let transaction = DraftTransaction::begin(vec![&verge])?;
+        verge.edit_draft(|d| {
             d.clash_core = Some(clash_core.to_owned());
         });
-        Config::verge().await.apply();
-
-        let verge_data = Config::verge().await.latest_arc();
-        verge_data.save_file().await?;
+        if let Err(error) = verge.latest_arc().save_file().await {
+            transaction.rollback();
+            return Err(error);
+        }
+        transaction.commit();
         self.update_config_checked().await
     }
 

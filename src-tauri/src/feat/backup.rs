@@ -4,11 +4,11 @@ use crate::{
     core::{CoreManager, auto_backup, backup, proxy_control, proxy_control::SystemProxyStateUnknown},
     process::AsyncHandler,
     utils::{
-        dirs::{PathBufExec as _, app_home_dir, local_backup_dir, verge_path},
+        dirs::{PathBufExec as _, app_home_dir, local_backup_dir},
         help,
     },
 };
-use anyhow::{Result, anyhow, bail};
+use anyhow::{Context as _, Result, anyhow, bail};
 use clash_verge_backup_archive::ValidatedBackup;
 use clash_verge_logging::{Type, logging};
 use clash_verge_profile_store::RECOVERY_ENTRY_NAMES;
@@ -212,6 +212,16 @@ pub async fn delete_webdav_backup(filename: String) -> Result<()> {
 
 const MAX_BACKUP_ENTRIES: usize = 10_000;
 const MAX_BACKUP_UNCOMPRESSED_BYTES: u64 = 512 * 1024 * 1024;
+const PROFILE_DIRECTORY: &str = "profiles";
+
+fn backup_allowed_files() -> [&'static str; 4] {
+    [
+        crate::utils::dirs::CLASH_CONFIG,
+        crate::utils::dirs::VERGE_CONFIG,
+        crate::utils::dirs::PROFILE_YAML,
+        crate::files::DNS_CONFIG,
+    ]
+}
 
 #[derive(Debug, Clone, Copy)]
 struct ArchiveLimits {
@@ -257,35 +267,225 @@ fn validate_zip_archive<R: std::io::Read + std::io::Seek>(
     Ok(())
 }
 
-/// Extracts a validated archive under the profile-storage write lock and reloads its configs.
-async fn restore_files(archive: ValidatedBackup<File>) -> Result<(crate::config::IProfiles, IVerge)> {
-    let home_dir = app_home_dir()?;
-    AsyncHandler::spawn_blocking(move || -> Result<()> {
-        let extracted = archive.extract_to(&home_dir).map_err(anyhow::Error::from);
-        if let Err(error) = &extracted {
-            crate::config::profile_storage::block(error);
+fn create_restore_dir(home: &Path, label: &str) -> Result<PathBuf> {
+    let path = home.join(format!(".{label}-{}", nanoid::nanoid!()));
+    let mut builder = std::fs::DirBuilder::new();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt as _;
+        builder.mode(0o700);
+    }
+    builder.create(&path)?;
+    Ok(path)
+}
+
+fn remove_path(path: &Path) -> std::io::Result<()> {
+    match std::fs::symlink_metadata(path) {
+        Ok(metadata) if metadata.file_type().is_dir() => std::fs::remove_dir_all(path),
+        Ok(_) => std::fs::remove_file(path),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error),
+    }
+}
+
+struct ReplacedPath {
+    target: PathBuf,
+    backup: PathBuf,
+    had_original: bool,
+}
+
+struct RestoreBackup {
+    dir: PathBuf,
+    replaced: Vec<ReplacedPath>,
+}
+
+fn rollback_replaced(backup_dir: &Path, replaced: &[ReplacedPath]) -> Result<()> {
+    let mut failures = Vec::new();
+    for entry in replaced.iter().rev() {
+        if let Err(error) = remove_path(&entry.target) {
+            failures.push(format!("remove {}: {error}", entry.target.display()));
         }
-        extracted
-    })
-    .await
-    .map_err(|join| anyhow!("backup extraction task failed: {join}"))??;
-    let loaded = async {
-        let mut verge = help::read_yaml::<IVerge>(&verge_path()?).await?;
-        if strip_untrusted_startup_script(&mut verge) {
+        if entry.had_original
+            && let Err(error) = std::fs::rename(&entry.backup, &entry.target)
+        {
+            failures.push(format!("restore {}: {error}", entry.target.display()));
+        }
+    }
+    if failures.is_empty() {
+        if let Err(error) = remove_path(backup_dir) {
             logging!(
                 warn,
                 Type::Backup,
-                "Ignored startup_script from the restored backup; enable it explicitly to run it again"
+                "Failed to remove restore backup directory {}: {error}",
+                backup_dir.display()
             );
         }
-        let profiles = load_profiles_checked().await?;
-        Ok((profiles, verge))
+        Ok(())
+    } else {
+        bail!(
+            "failed to roll back restored files ({failures:?}); backup retained at {}",
+            backup_dir.display()
+        )
     }
-    .await;
-    if let Err(error) = &loaded {
-        crate::config::profile_storage::block(error);
+}
+
+impl RestoreBackup {
+    fn rollback(self) -> Result<()> {
+        rollback_replaced(&self.dir, &self.replaced)
     }
-    loaded
+
+    fn commit(self) -> std::io::Result<()> {
+        remove_path(&self.dir)
+    }
+}
+
+fn install_staged_path(source: &Path, target: &Path, backup: &Path, had_original: bool) -> Result<ReplacedPath> {
+    if had_original {
+        std::fs::rename(target, backup)
+            .with_context(|| format!("failed to back up {} before restore", target.display()))?;
+    }
+    if let Err(error) = std::fs::rename(source, target) {
+        if had_original {
+            let _ = std::fs::rename(backup, target);
+        }
+        return Err(error).with_context(|| format!("failed to install restored {}", target.display()));
+    }
+    Ok(ReplacedPath {
+        target: target.to_path_buf(),
+        backup: backup.to_path_buf(),
+        had_original,
+    })
+}
+
+fn replace_staged(staging: &Path, home: &Path) -> Result<RestoreBackup> {
+    let backup_dir = create_restore_dir(home, "restore-backup")?;
+    let mut replaced = Vec::new();
+    let result = (|| -> Result<()> {
+        for name in backup_allowed_files() {
+            let source = staging.join(name);
+            if !source.is_file() {
+                continue;
+            }
+            let target = home.join(name);
+            let backup = backup_dir.join(name);
+            let had_original = target.symlink_metadata().is_ok();
+            replaced.push(install_staged_path(&source, &target, &backup, had_original)?);
+        }
+        let source_profiles = staging.join(PROFILE_DIRECTORY);
+        if source_profiles.is_dir() {
+            let target = home.join(PROFILE_DIRECTORY);
+            let backup = backup_dir.join(PROFILE_DIRECTORY);
+            let had_original = target.symlink_metadata().is_ok();
+            replaced.push(install_staged_path(&source_profiles, &target, &backup, had_original)?);
+        }
+        Ok(())
+    })();
+
+    if let Err(error) = result {
+        return match rollback_replaced(&backup_dir, &replaced) {
+            Ok(()) => Err(error),
+            Err(rollback_error) => {
+                crate::config::profile_storage::block(&rollback_error);
+                Err(error.context(format!("restore rollback failed: {rollback_error:#}")))
+            }
+        };
+    }
+    Ok(RestoreBackup {
+        dir: backup_dir,
+        replaced,
+    })
+}
+
+fn validate_staged_profiles(profiles: &crate::config::IProfiles) -> Result<()> {
+    for item in profiles.items.iter().flatten() {
+        let option = item.option.as_ref();
+        for file in [
+            item.file.as_deref(),
+            option.and_then(|option| option.merge.as_deref()),
+            option.and_then(|option| option.script.as_deref()),
+            option.and_then(|option| option.rules.as_deref()),
+            option.and_then(|option| option.proxies.as_deref()),
+            option.and_then(|option| option.groups.as_deref()),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            crate::config::profiles::validate_profile_file(file)?;
+        }
+    }
+    Ok(())
+}
+
+/// Extracts a validated archive into a private staging directory, checks its YAML, then swaps
+/// the validated files into place and rolls the swap back if loading them fails.
+async fn restore_files(archive: ValidatedBackup<File>) -> Result<(crate::config::IProfiles, IVerge)> {
+    let home_dir = app_home_dir()?;
+    let staging = create_restore_dir(&home_dir, "restore-staging")?;
+    let _staging_cleanup = std::mem::DropGuard::new(staging.clone(), |path: PathBuf| {
+        let _ = std::fs::remove_dir_all(path);
+    });
+    let extract_dir = staging.clone();
+    AsyncHandler::spawn_blocking(move || -> Result<()> {
+        archive.extract_to(&extract_dir).map_err(anyhow::Error::from)
+    })
+    .await
+    .map_err(|join| anyhow!("backup extraction task failed: {join}"))??;
+
+    let mut verge = help::read_yaml::<IVerge>(&staging.join(crate::utils::dirs::VERGE_CONFIG)).await?;
+    if strip_untrusted_startup_script(&mut verge) {
+        logging!(
+            warn,
+            Type::Backup,
+            "Ignored startup_script from the restored backup; enable it explicitly to run it again"
+        );
+    }
+    let staged_profiles =
+        help::read_yaml::<crate::config::IProfiles>(&staging.join(crate::utils::dirs::PROFILE_YAML)).await?;
+    validate_staged_profiles(&staged_profiles)?;
+    for name in [crate::utils::dirs::CLASH_CONFIG, crate::files::DNS_CONFIG] {
+        let path = staging.join(name);
+        if tokio::fs::try_exists(&path).await.unwrap_or(false) {
+            let _: clash_verge_yaml::Value = help::read_yaml(&path).await?;
+        }
+    }
+
+    let staging_dir = staging.clone();
+    let home_path = home_dir.clone();
+    let restore = AsyncHandler::spawn_blocking(move || replace_staged(&staging_dir, &home_path))
+        .await
+        .map_err(|join| anyhow!("backup replacement task failed: {join}"))??;
+
+    match load_profiles_checked().await {
+        Ok(profiles) => {
+            if let Err(error) = AsyncHandler::spawn_blocking(move || restore.commit())
+                .await
+                .map_err(|join| anyhow!("backup cleanup task failed: {join}"))
+                .and_then(|result| result.map_err(anyhow::Error::from))
+            {
+                logging!(
+                    warn,
+                    Type::Backup,
+                    "Failed to remove restore backup directory: {error:#}"
+                );
+            }
+            Ok((profiles, verge))
+        }
+        Err(error) => {
+            match AsyncHandler::spawn_blocking(move || restore.rollback()).await {
+                Ok(Ok(())) => {}
+                Ok(Err(rollback_error)) => {
+                    crate::config::profile_storage::block(&rollback_error);
+                    return Err(error.context(format!("restore rollback failed: {rollback_error:#}")));
+                }
+                Err(join) => {
+                    let rollback_error = anyhow!("restore rollback task failed: {join}");
+                    crate::config::profile_storage::block(&rollback_error);
+                    return Err(error.context(format!("restore rollback failed: {rollback_error:#}")));
+                }
+            }
+            Err(error)
+        }
+    }
 }
 
 /// Backup creation strips the WebDAV credentials, so the live ones are kept.
@@ -298,7 +498,14 @@ async fn restore_backup_archive(path: PathBuf) -> Result<()> {
             let mut zip = zip::ZipArchive::new(file)?;
             validate_zip_archive(&mut zip, ArchiveLimits::default())?;
         }
-        Ok(ValidatedBackup::open(File::open(path)?, RECOVERY_ENTRY_NAMES)?)
+        let allowed_files = backup_allowed_files();
+        let allowed_directories = [PROFILE_DIRECTORY];
+        Ok(ValidatedBackup::open(
+            File::open(path)?,
+            RECOVERY_ENTRY_NAMES,
+            &allowed_files,
+            &allowed_directories,
+        )?)
     })
     .await
     .map_err(|join| anyhow!("backup preflight task failed: {join}"))??;

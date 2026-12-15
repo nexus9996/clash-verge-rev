@@ -76,12 +76,6 @@ const DEFAULT_HOME_CARDS: HomeCardsSettings = {
   ip: true,
 }
 
-const serializeCardFlags = (cards: HomeCardsSettings) =>
-  Object.keys(cards)
-    .sort()
-    .map((key) => `${key}:${cards[key] ? 1 : 0}`)
-    .join('|')
-
 const HomePage = () => {
   const { t } = useTranslation()
   const { verge } = useVerge()
@@ -180,12 +174,22 @@ const HomePage = () => {
         <Box sx={{ display: 'flex', alignItems: 'center' }}>
           <Tooltip title={t('home.page.tooltips.lightweightMode')} arrow>
             <IconButton
-              onClick={async () =>
-                await mutate(() => entry_lightweight_mode(), {
-                  id: 'entry-lightweight-mode',
-                  errorNotice: false,
-                })
-              }
+              onClick={async () => {
+                try {
+                  const result = await mutate(() => entry_lightweight_mode(), {
+                    id: 'entry-lightweight-mode',
+                    errorNotice: false,
+                  })
+                  if (!result.ok) {
+                    showNotice.error(
+                      'shared.feedback.errors.operationFailed',
+                      3000,
+                    )
+                  }
+                } catch (err) {
+                  showNotice.error(err, 3000)
+                }
+              }}
               size="small"
               color="inherit"
             >
@@ -215,7 +219,6 @@ const HomePage = () => {
       {settingsOpen && (
         <Suspense fallback={null}>
           <LazyHomeSettingsDialog
-            key={serializeCardFlags(homeCards)}
             onClose={() => setSettingsOpen(false)}
             homeCards={homeCards}
           />

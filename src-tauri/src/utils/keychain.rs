@@ -58,3 +58,14 @@ pub fn get_webdav_password() -> Option<String> {
         .and_then(|entry| entry.get_password().ok())
         .map(Into::into)
 }
+
+/// Removes the WebDAV password from the OS keychain when it exists.
+pub fn delete_webdav_password() -> Result<()> {
+    ensure_default_store();
+    let entry = Entry::new(WEBDAV_SERVICE, WEBDAV_ACCOUNT).context("failed to open the keychain entry")?;
+    match entry.delete_credential() {
+        Ok(()) => Ok(()),
+        Err(keyring_core::Error::NoEntry) => Ok(()),
+        Err(error) => Err(error).context("failed to remove the WebDAV password from the keychain"),
+    }
+}

@@ -10,4 +10,6 @@ pub enum ArchiveError {
     InvalidPath,
     #[error("archive contains profile recovery data")]
     ReservedEntry,
+    #[error("backup contains an entry outside the allowed layout")]
+    InvalidEntry,
 }

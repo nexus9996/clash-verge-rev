@@ -449,6 +449,18 @@ mod use_sort_tests {
 
         assert_eq!(once.keys().collect::<Vec<_>>(), twice.keys().collect::<Vec<_>>());
     }
+
+    #[test]
+    fn non_string_top_level_keys_survive_sorting() {
+        let mut config = Mapping::new();
+        config.insert(Value::from(7), Value::from("numeric"));
+        config.insert(Value::from("mode"), Value::from("rule"));
+
+        let sorted = use_sort(config);
+
+        assert_eq!(sorted.get(Value::from(7)), Some(&Value::from("numeric")));
+        assert_eq!(sorted.get(Value::from("mode")), Some(&Value::from("rule")));
+    }
 }
 
 #[cfg(test)]

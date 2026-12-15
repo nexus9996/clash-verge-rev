@@ -277,7 +277,13 @@ fn collect_runtime_parts(mut config: Value, config_root: &Path) -> Result<Runtim
         &mut remote_providers,
         &mut rewritten,
     )?;
-    collect_ssh_private_keys(&mut config, &config_root, &mut destinations, &mut assets);
+    collect_ssh_private_keys(
+        &mut config,
+        &config_root,
+        &mut destinations,
+        &mut assets,
+        &mut rewritten,
+    );
     for filename in GEO_ASSETS {
         let source = config_root.join(filename);
         if source.is_file() && destinations.insert((*filename).to_string()) {
@@ -394,6 +400,7 @@ fn collect_ssh_private_keys(
     config_root: &Path,
     destinations: &mut HashSet<String>,
     assets: &mut Vec<RuntimeAsset>,
+    rewritten: &mut bool,
 ) {
     let Some(config) = config.as_mapping_mut() else {
         return;
@@ -446,6 +453,7 @@ fn collect_ssh_private_keys(
             destination: destination.clone(),
         });
         proxy.insert(Value::String("private-key".to_owned()), Value::String(destination));
+        *rewritten = true;
     }
 }
 
@@ -569,6 +577,27 @@ mod tests {
         let from_memory = collect_runtime_bundle_from_config(config, &root, &core, Some(&yaml))?;
         assert_eq!(from_memory.yaml, yaml);
 
+        std::fs::remove_dir_all(root)?;
+        Ok(())
+    }
+
+    #[test]
+    fn ssh_private_key_rewrite_invalidates_validated_yaml() -> anyhow::Result<()> {
+        let root = std::env::temp_dir().join(format!("clash-verge-ssh-key-{}", std::process::id()));
+        std::fs::create_dir_all(&root)?;
+        std::fs::write(root.join("id_ed25519"), b"key")?;
+        let config: clash_verge_yaml::Mapping = clash_verge_yaml::from_str(
+            "proxies:\n  - {name: ssh, type: ssh, server: example.com, port: 22, username: root, private-key: id_ed25519}\n",
+        )?;
+        let yaml = clash_verge_yaml::to_string(&config)?;
+
+        let bundle = collect_runtime_bundle_from_config(config, &root, &root.join("mihomo"), Some(&yaml))?;
+
+        let bundled: clash_verge_yaml::Value = clash_verge_yaml::from_str(&bundle.yaml)?;
+        let private_key = bundled["proxies"][0]["private-key"].as_str().unwrap_or_default();
+        assert_ne!(private_key, "id_ed25519");
+        assert_eq!(bundle.assets.len(), 1);
+        assert_eq!(bundle.assets[0].destination, private_key);
         std::fs::remove_dir_all(root)?;
         Ok(())
     }

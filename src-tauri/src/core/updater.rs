@@ -148,8 +148,14 @@ pub fn is_build_to_stable(current: &str, remote: &str) -> bool {
     !build.is_empty() && !base.contains('-') && base == remote.trim_start_matches('v')
 }
 
-/// Compares numeric version components after stripping version suffixes.
+/// Compares versions using semver ordering, including prerelease precedence.
 fn version_lte(a: &str, b: &str) -> bool {
+    let parse = |version: &str| semver::Version::parse(version.trim_start_matches('v')).ok();
+    if let (Some(a), Some(b)) = (parse(a), parse(b)) {
+        return a <= b;
+    }
+
+    // Tolerate non-semver release tags by falling back to the numeric components.
     let parse = |v: &str| -> Vec<u64> {
         v.trim_start_matches('v')
             .split(['-', '+'])
@@ -419,11 +425,15 @@ async fn current_update_channel() -> std::string::String {
     }
 }
 
-fn rewrite_channel_endpoint(endpoint: &str, channel: &str) -> std::string::String {
+fn rewrite_channel_endpoint(endpoint: &str, channel: &str) -> Result<std::string::String> {
     if channel == CHANNEL_ALPHA {
-        endpoint.replace("/download/updater/", "/download/updater-alpha/")
+        anyhow::ensure!(
+            endpoint.contains("/download/updater/"),
+            "alpha update channel requires an updater endpoint with /download/updater/"
+        );
+        Ok(endpoint.replace("/download/updater/", "/download/updater-alpha/"))
     } else {
-        endpoint.to_string()
+        Ok(endpoint.to_string())
     }
 }
 
@@ -441,8 +451,8 @@ fn channel_endpoints(app_handle: &tauri::AppHandle, channel: &str) -> Result<Vec
         .iter()
         .filter_map(|endpoint| endpoint.as_str())
         .map(|endpoint| {
-            tauri::Url::parse(&rewrite_channel_endpoint(endpoint, channel))
-                .with_context(|| format!("invalid updater endpoint {endpoint}"))
+            let endpoint = rewrite_channel_endpoint(endpoint, channel)?;
+            tauri::Url::parse(&endpoint).with_context(|| format!("invalid updater endpoint {endpoint}"))
         })
         .collect()
 }
@@ -729,7 +739,7 @@ impl SilentUpdater {
 mod tests {
     use super::{
         CHANNEL_ALPHA, CHANNEL_STABLE, InstallerLimits, guard_installer, guard_installer_with, is_build_to_stable,
-        rewrite_channel_endpoint,
+        rewrite_channel_endpoint, version_lte,
     };
     use std::io::{Cursor, Write as _};
 
@@ -739,13 +749,20 @@ mod tests {
         let proxied = "https://gh-proxy.org/https://github.com/clash-verge-rev/clash-verge-rev/releases/download/updater/update-proxy.json";
 
         assert_eq!(
-            rewrite_channel_endpoint(plain, CHANNEL_ALPHA),
+            rewrite_channel_endpoint(plain, CHANNEL_ALPHA).expect("alpha endpoint"),
             "https://github.com/clash-verge-rev/clash-verge-rev/releases/download/updater-alpha/update.json"
         );
-        assert_eq!(rewrite_channel_endpoint(plain, CHANNEL_STABLE), plain);
         assert_eq!(
-            rewrite_channel_endpoint(proxied, CHANNEL_ALPHA),
+            rewrite_channel_endpoint(plain, CHANNEL_STABLE).expect("stable endpoint"),
+            plain
+        );
+        assert_eq!(
+            rewrite_channel_endpoint(proxied, CHANNEL_ALPHA).expect("proxied alpha endpoint"),
             "https://gh-proxy.org/https://github.com/clash-verge-rev/clash-verge-rev/releases/download/updater-alpha/update-proxy.json"
+        );
+        assert!(
+            rewrite_channel_endpoint("https://example.invalid/update.json", CHANNEL_ALPHA).is_err(),
+            "alpha channel must not silently fall back to a stable custom endpoint"
         );
     }
 
@@ -755,6 +772,15 @@ mod tests {
         assert!(!is_build_to_stable("2.4.3+5", "2.4.4"));
         assert!(!is_build_to_stable("2.4.3", "2.4.3"));
         assert!(!is_build_to_stable("2.4.3-beta+5", "2.4.3"));
+    }
+
+    #[test]
+    fn version_lte_orders_prerelease_versions() {
+        assert!(!version_lte("2.6.0-rc.1", "2.6.0-rc"));
+        assert!(version_lte("2.6.0-rc", "2.6.0"));
+        assert!(!version_lte("2.6.0", "2.6.0-rc"));
+        assert!(version_lte("2.6.0-rc.1", "2.6.0-rc.1"));
+        assert!(!version_lte("2.6.0-rc.2", "2.6.0-rc.1"));
     }
 
     fn zip_bytes(entries: &[(&str, &[u8])]) -> Vec<u8> {

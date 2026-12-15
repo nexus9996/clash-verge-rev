@@ -11,7 +11,10 @@ use std::{
     env::{consts::OS, temp_dir},
     io::Write as _,
     path::{Path, PathBuf},
-    sync::{Arc, OnceLock},
+    sync::{
+        Arc, Mutex, OnceLock,
+        atomic::{AtomicU64, Ordering},
+    },
     time::Duration,
 };
 use tokio::{fs, io::AsyncWriteExt as _, time::timeout};
@@ -68,6 +71,8 @@ impl Operation {
 pub struct WebDavClient {
     config: ArcSwapOption<WebDavConfig>,
     clients: ArcSwap<HashMap<Operation, Client>>,
+    generation: AtomicU64,
+    sync: Mutex<()>,
 }
 
 impl WebDavClient {
@@ -76,113 +81,136 @@ impl WebDavClient {
         WEBDAV_CLIENT.get_or_init(|| Self {
             config: ArcSwapOption::new(None),
             clients: ArcSwap::new(Arc::new(HashMap::new())),
+            generation: AtomicU64::new(0),
+            sync: Mutex::new(()),
         })
     }
 
     async fn get_client(&self, op: Operation) -> Result<Client, Error> {
-        {
-            let clients_map = self.clients.load();
-            if let Some(client) = clients_map.get(&op) {
-                return Ok(client.clone());
-            }
-        }
-
-        let config = {
-            let existing_config = self.config.load();
-
-            if let Some(cfg_arc) = existing_config.clone() {
-                (*cfg_arc).clone()
-            } else {
-                let verge = Config::verge().await.data_arc();
-                let webdav_url = verge.webdav_url.clone();
-                let webdav_username = verge.webdav_username.clone();
-                // Keychain first; the encrypted config field is a legacy fallback
-                // for installs without a secret service.
-                let webdav_password =
-                    crate::utils::keychain::get_webdav_password().or_else(|| verge.webdav_password.clone());
-                if webdav_url.is_none() || webdav_username.is_none() || webdav_password.is_none() {
-                    let msg: String =
-                        "Unable to create web dav client, please make sure the webdav config is correct".into();
-                    return Err(anyhow::Error::msg(msg));
+        loop {
+            let generation = self.generation.load(Ordering::SeqCst);
+            {
+                let _guard = self.sync.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                let clients_map = self.clients.load();
+                if let Some(client) = clients_map.get(&op) {
+                    return Ok(client.clone());
                 }
+            }
 
-                let config = WebDavConfig {
-                    url: webdav_url.unwrap_or_default().trim_end_matches('/').into(),
-                    username: webdav_username.unwrap_or_default(),
-                    password: webdav_password.unwrap_or_default(),
+            let config = {
+                let existing_config = {
+                    let _guard = self.sync.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                    self.config.load_full()
                 };
 
-                self.config.store(Some(Arc::new(config.clone())));
-                config
-            }
-        };
+                if let Some(cfg_arc) = existing_config {
+                    (*cfg_arc).clone()
+                } else {
+                    let verge = Config::verge().await.data_arc();
+                    let webdav_url = verge.webdav_url.clone();
+                    let webdav_username = verge.webdav_username.clone();
+                    // Keychain first; the encrypted config field is a legacy fallback
+                    // for installs without a secret service.
+                    let webdav_password =
+                        crate::utils::keychain::get_webdav_password().or_else(|| verge.webdav_password.clone());
+                    if webdav_url.is_none() || webdav_username.is_none() || webdav_password.is_none() {
+                        let msg: String =
+                            "Unable to create web dav client, please make sure the webdav config is correct".into();
+                        return Err(anyhow::Error::msg(msg));
+                    }
 
-        let client = ClientBuilder::new()
-            .set_agent(
-                reqwest::Client::builder()
-                    .use_rustls_tls()
-                    .timeout(Duration::from_secs(op.timeout()))
-                    .user_agent(format!("clash-verge/{APP_VERSION} ({OS} WebDAV-Client)"))
-                    .redirect(reqwest::redirect::Policy::custom(|attempt| {
-                        if attempt.previous().len() >= 5 {
-                            attempt.error("重定向次数过多")
-                        } else {
-                            attempt.follow()
-                        }
-                    }))
-                    .build()?,
-            )
-            .set_host(config.url.as_str())
-            .set_auth(Auth::Basic(config.username.into(), config.password.into()))
-            .build()?;
+                    let config = WebDavConfig {
+                        url: webdav_url.unwrap_or_default().trim_end_matches('/').into(),
+                        username: webdav_username.unwrap_or_default(),
+                        password: webdav_password.unwrap_or_default(),
+                    };
 
-        // 直接使用 MKCOL；部分服务器的 depth-0 PROPFIND 会误报解码错误。
-        if let Err(e) = client.mkcol(dirs::BACKUP_DIR).await {
-            let (status_code, message) = (e.status(), e.message());
+                    let _guard = self.sync.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                    if self.generation.load(Ordering::SeqCst) != generation {
+                        continue;
+                    }
+                    if let Some(existing) = self.config.load_full() {
+                        (*existing).clone()
+                    } else {
+                        self.config.store(Some(Arc::new(config.clone())));
+                        config
+                    }
+                }
+            };
 
-            // 409 表示父目录不存在，不能按消息启发式处理。
-            if status_code == Some(409) {
-                logging!(
-                    warn,
-                    Type::Backup,
-                    "Backup directory cannot be created because its parent folder does not exist"
-                );
-                self.reset();
-                return Err(anyhow::Error::msg(
-                    "Failed to create backup directory: parent directory does not exist",
-                ));
-            }
+            let client = ClientBuilder::new()
+                .set_agent(
+                    reqwest::Client::builder()
+                        .use_rustls_tls()
+                        .timeout(Duration::from_secs(op.timeout()))
+                        .user_agent(format!("clash-verge/{APP_VERSION} ({OS} WebDAV-Client)"))
+                        .redirect(reqwest::redirect::Policy::custom(|attempt| {
+                            if attempt.previous().len() >= 5 {
+                                attempt.error("重定向次数过多")
+                            } else {
+                                attempt.follow()
+                            }
+                        }))
+                        .build()?,
+                )
+                .set_host(config.url.as_str())
+                .set_auth(Auth::Basic(config.username.into(), config.password.into()))
+                .build()?;
 
-            // 405 是标准的已存在响应；部分服务器只在消息里说明。
-            let already_exists = status_code == Some(405)
-                || message.is_some_and(|m| {
-                    let m = m.to_ascii_lowercase();
-                    m.contains("already exist") || m.contains("already taken")
-                });
+            // 直接使用 MKCOL；部分服务器的 depth-0 PROPFIND 会误报解码错误。
+            if let Err(e) = client.mkcol(dirs::BACKUP_DIR).await {
+                let (status_code, message) = (e.status(), e.message());
 
-            if already_exists {
-                logging!(info, Type::Backup, "Backup directory already exists");
+                // 409 表示父目录不存在，不能按消息启发式处理。
+                if status_code == Some(409) {
+                    logging!(
+                        warn,
+                        Type::Backup,
+                        "Backup directory cannot be created because its parent folder does not exist"
+                    );
+                    self.reset();
+                    return Err(anyhow::Error::msg(
+                        "Failed to create backup directory: parent directory does not exist",
+                    ));
+                }
+
+                // 405 是标准的已存在响应；部分服务器只在消息里说明。
+                let already_exists = status_code == Some(405)
+                    || message.is_some_and(|m| {
+                        let m = m.to_ascii_lowercase();
+                        m.contains("already exist") || m.contains("already taken")
+                    });
+
+                if already_exists {
+                    logging!(info, Type::Backup, "Backup directory already exists");
+                } else {
+                    logging!(warn, Type::Backup, "Failed to create backup directory: {}", e);
+                    self.reset();
+                    return Err(anyhow::Error::msg(format!("Failed to create backup directory: {}", e)));
+                }
             } else {
-                logging!(warn, Type::Backup, "Failed to create backup directory: {}", e);
-                self.reset();
-                return Err(anyhow::Error::msg(format!("Failed to create backup directory: {}", e)));
+                logging!(info, Type::Backup, "Successfully created backup directory");
             }
-        } else {
-            logging!(info, Type::Backup, "Successfully created backup directory");
-        }
 
-        {
-            self.clients.rcu(|clients_map| {
-                let mut new_map = (**clients_map).clone();
-                new_map.insert(op, client.clone());
-                Arc::new(new_map)
-            });
-        }
+            {
+                let _guard = self.sync.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                if self.generation.load(Ordering::SeqCst) != generation {
+                    continue;
+                }
+                self.clients.rcu(|clients_map| {
+                    let mut new_map = (**clients_map).clone();
+                    new_map.insert(op, client.clone());
+                    Arc::new(new_map)
+                });
+            }
 
-        Ok(client)
+            return Ok(client);
+        }
     }
 
     pub fn reset(&self) {
+        let _guard = self.sync.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        self.generation.fetch_add(1, Ordering::SeqCst);
         self.config.store(None);
         self.clients.store(Arc::new(HashMap::new()));
     }

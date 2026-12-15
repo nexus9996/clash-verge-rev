@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
+import { supportedLanguages } from '@/services/i18n'
+
 const localeSources = import.meta.glob('./*/shared.json', {
   query: '?raw',
   import: 'default',
@@ -14,8 +16,10 @@ const locales = Object.fromEntries(
 )
 
 describe('locale resources', () => {
-  it('ships the not-found string in all 14 locales', () => {
-    expect(Object.keys(locales)).toHaveLength(14)
+  it('ships the not-found string in every supported locale', () => {
+    expect(Object.keys(locales).sort()).toEqual(
+      supportedLanguages.map((language) => `./${language}/shared.json`).sort(),
+    )
 
     for (const [file, locale] of Object.entries(locales)) {
       expect(locale.statuses.pageNotFound, file).toBeTruthy()

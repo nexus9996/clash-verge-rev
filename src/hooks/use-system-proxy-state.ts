@@ -52,60 +52,84 @@ export const useSystemProxyState = () => {
   const toggleSystemProxy = async (enabled: boolean) => {
     // Roll failed optimistic writes back to the latest confirmed state.
     let confirmed = vergeRef.current?.enable_system_proxy ?? false
-    mutateVerge((prev) =>
-      prev ? { ...prev, enable_system_proxy: enabled } : prev,
-    )
+    const setOptimistic = (value: boolean) => {
+      mutateVerge((prev) =>
+        prev ? { ...prev, enable_system_proxy: value } : prev,
+      )
+    }
+    setOptimistic(enabled)
     pendingRef.current = enabled
 
     if (busyRef.current) return
     busyRef.current = true
 
     try {
-      while (pendingRef.current !== null) {
-        const target = pendingRef.current
-        pendingRef.current = null
-        await mutate(() => patchVergeConfig({ enable_system_proxy: target }), {
-          id: 'toggle-system-proxy',
-          errorNotice: false,
-        })
-        confirmed = target
-        if (!target && vergeRef.current?.auto_close_connection) {
-          await mutate(() => closeAllConnections(), {
-            id: 'close-all-connections',
-            errorNotice: false,
-          }).catch(() => {})
+      let failure: unknown = null
+      while (true) {
+        while (pendingRef.current !== null) {
+          const target = pendingRef.current
+          pendingRef.current = null
+          // Re-assert the optimistic value after an older revalidation may have landed.
+          setOptimistic(target)
+          try {
+            const result = await mutate(
+              () => patchVergeConfig({ enable_system_proxy: target }),
+              {
+                id: 'toggle-system-proxy',
+                errorNotice: false,
+              },
+            )
+            if (!result.ok) {
+              throw result.value
+            }
+            confirmed = target
+            if (!target && vergeRef.current?.auto_close_connection) {
+              await mutate(() => closeAllConnections(), {
+                id: 'close-all-connections',
+                errorNotice: false,
+              }).catch(() => {})
+            }
+          } catch (error) {
+            failure = error
+            pendingRef.current = null
+            setOptimistic(confirmed)
+            break
+          }
         }
+
+        // Refreshing cached state is not part of the toggle's result: a failed read must not
+        // turn a write that landed into a reported failure. Keep busy until this finishes so a
+        // click queued during revalidation drains in the next pass instead of racing it.
+        try {
+          await revalidateQueries([['getVergeConfig']])
+        } catch (error) {
+          console.warn(
+            '[system-proxy] rereading the config after a toggle failed:',
+            error,
+          )
+        }
+        // Kept separate so an unreadable config cannot discard OS state that did read.
+        try {
+          await revalidateQueries([SYSTEM_PROXY_KEY])
+        } catch (error) {
+          console.warn(
+            '[system-proxy] rereading the OS proxy after a toggle failed:',
+            error,
+          )
+          // The indicator reports observed OS state, so an unreadable one must read as inactive
+          // rather than stay live from a stale cache.
+          await removeCacheData(SYSTEM_PROXY_KEY)
+        }
+
+        if (failure !== null || pendingRef.current === null) break
       }
-    } catch (error) {
-      mutateVerge((prev) =>
-        prev ? { ...prev, enable_system_proxy: confirmed } : prev,
-      )
-      // Queued requests were based on a state that never landed.
-      pendingRef.current = null
-      throw error
+      if (failure !== null) throw failure
     } finally {
       busyRef.current = false
-      // Refreshing cached state is not part of the toggle's result: a failed read must not
-      // turn a write that landed into a reported failure.
-      try {
-        await revalidateQueries([['getVergeConfig']])
-      } catch (error) {
-        console.warn(
-          '[system-proxy] rereading the config after a toggle failed:',
-          error,
-        )
-      }
-      // Kept separate so an unreadable config cannot discard OS state that did read.
-      try {
-        await revalidateQueries([SYSTEM_PROXY_KEY])
-      } catch (error) {
-        console.warn(
-          '[system-proxy] rereading the OS proxy after a toggle failed:',
-          error,
-        )
-        // The indicator reports observed OS state, so an unreadable one must read as inactive
-        // rather than stay live from a stale cache.
-        await removeCacheData(SYSTEM_PROXY_KEY)
+      if (pendingRef.current !== null) {
+        const pending = pendingRef.current
+        pendingRef.current = null
+        void toggleSystemProxy(pending)
       }
     }
   }

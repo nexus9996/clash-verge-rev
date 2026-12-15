@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import useSWR, {
   type SWRConfiguration,
   type SWRResponse,
@@ -102,11 +103,34 @@ export function useQuery<T>(options: QueryOptions<T>): QueryResult<T> {
     staleTime,
   } = options
 
+  const queryKeyId =
+    typeof queryKey === 'string' ? queryKey : JSON.stringify(queryKey)
+  const fallbackCacheRef = useRef<{
+    queryKeyId: string
+    data: T | undefined
+  } | null>(null)
   const fallbackDataSource = initialData ?? placeholderData
-  const fallbackData =
-    typeof fallbackDataSource === 'function'
-      ? (fallbackDataSource as () => T | undefined)()
-      : fallbackDataSource
+  let fallbackData: T | undefined
+  if (typeof fallbackDataSource === 'function') {
+    if (fallbackCacheRef.current?.queryKeyId !== queryKeyId) {
+      fallbackCacheRef.current = {
+        queryKeyId,
+        data: (fallbackDataSource as () => T | undefined)(),
+      }
+    }
+    fallbackData = fallbackCacheRef.current.data
+  } else {
+    fallbackCacheRef.current = null
+    fallbackData = fallbackDataSource
+  }
+  const retryTimersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set())
+  useEffect(() => {
+    const timers = retryTimersRef.current
+    return () => {
+      timers.forEach((timer) => clearTimeout(timer))
+      timers.clear()
+    }
+  }, [queryKeyId])
   const errorRetryCount = resolveErrorRetryCount(
     retry,
     DEFAULT_ERROR_RETRY_COUNT,
@@ -132,9 +156,11 @@ export function useQuery<T>(options: QueryOptions<T>): QueryResult<T> {
           ? retryDelay(Math.max(retryCount - 1, 0))
           : config.errorRetryInterval
 
-      setTimeout(() => {
+      const timer = setTimeout(() => {
+        retryTimersRef.current.delete(timer)
         revalidate({ retryCount, dedupe: true })
       }, interval)
+      retryTimersRef.current.add(timer)
     },
     revalidateOnFocus: refetchOnWindowFocus,
     revalidateOnMount,

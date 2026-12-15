@@ -42,7 +42,7 @@ pub fn decode_subscription<'a>(
             return None;
         }
 
-        let value = value.to_str().unwrap_or("");
+        let value = value.to_str().ok()?;
         Some(SubscriptionUsage {
             upload: find_field(value, "upload", parse_usage_value).unwrap_or(0),
             download: find_field(value, "download", parse_usage_value).unwrap_or(0),
@@ -69,20 +69,24 @@ pub fn decode_subscription<'a>(
 }
 
 fn subscription_filename(url: &Url, headers: &HeaderMap) -> Option<String> {
-    if let Some(value) = headers.get("content-disposition") {
-        let disposition = format!("{value:?}");
-        let disposition = disposition.trim_matches('"');
-        if let Some(encoded) = find_field(disposition, "filename*", Some)
-            && let Ok(decoded) = percent_decode_str(encoded).decode_utf8()
-            && let Some(filename) = decoded.split("''").last()
+    if let Some(value) = headers.get("content-disposition").and_then(|value| value.to_str().ok()) {
+        let params = parse_disposition_params(value);
+        if let Some(encoded) = params
+            .iter()
+            .find(|(name, _)| name == "filename*")
+            .map(|(_, value)| value)
+            && let Some(filename) = decode_extended_filename(encoded)
             && !filename.trim().is_empty()
         {
-            return Some(filename.to_owned());
+            return Some(filename);
         }
-        if let Some(filename) = find_field(disposition, "filename", Some).map(|name| name.trim_matches('"'))
+        if let Some(filename) = params
+            .iter()
+            .find(|(name, _)| name == "filename")
+            .map(|(_, value)| value.trim().to_owned())
             && !filename.trim().is_empty()
         {
-            return Some(filename.to_owned());
+            return Some(filename);
         }
     }
 
@@ -94,6 +98,87 @@ fn subscription_filename(url: &Url, headers: &HeaderMap) -> Option<String> {
         return None;
     }
     Some(filename.into_owned())
+}
+
+fn parse_disposition_params(header: &str) -> Vec<(String, String)> {
+    let mut params = Vec::new();
+    let mut chars = header.chars().peekable();
+    // Skip the disposition type up to the first unquoted parameter separator.
+    for ch in chars.by_ref() {
+        if ch == ';' {
+            break;
+        }
+    }
+
+    loop {
+        while chars.peek().is_some_and(|ch| ch.is_whitespace()) {
+            chars.next();
+        }
+        if chars.peek().is_none() {
+            break;
+        }
+
+        let mut name = String::new();
+        let mut has_value = false;
+        while let Some(&ch) = chars.peek() {
+            if ch == '=' {
+                chars.next();
+                has_value = true;
+                break;
+            }
+            if ch == ';' {
+                chars.next();
+                break;
+            }
+            name.push(ch);
+            chars.next();
+        }
+        if !has_value {
+            continue;
+        }
+        let name = name.trim().to_ascii_lowercase();
+        if name.is_empty() {
+            continue;
+        }
+
+        while chars.peek().is_some_and(|ch| ch.is_whitespace()) {
+            chars.next();
+        }
+        let mut value = String::new();
+        if chars.peek() == Some(&'"') {
+            chars.next();
+            while let Some(ch) = chars.next() {
+                match ch {
+                    '"' => break,
+                    '\\' => value.extend(chars.next()),
+                    _ => value.push(ch),
+                }
+            }
+        } else {
+            while let Some(&ch) = chars.peek() {
+                if ch == ';' {
+                    break;
+                }
+                value.push(ch);
+                chars.next();
+            }
+            value = value.trim().to_owned();
+        }
+        params.push((name, value));
+        if chars.peek() == Some(&';') {
+            chars.next();
+        }
+    }
+    params
+}
+
+fn decode_extended_filename(encoded: &str) -> Option<String> {
+    let (_, rest) = encoded.split_once('\'')?;
+    let (_, value) = rest.split_once('\'')?;
+    percent_decode_str(value)
+        .decode_utf8()
+        .ok()
+        .map(|value| value.into_owned())
 }
 
 pub fn normalize_profile_home_url(raw: &str) -> Option<String> {
@@ -207,6 +292,42 @@ mod tests {
             let document = decode_subscription(url, &headers, "proxies: []")?;
             assert_eq!(document.filename.as_deref(), expected);
         }
+        Ok(())
+    }
+
+    #[test]
+    fn parses_quoted_and_extended_disposition_filenames() -> Result<(), Box<dyn std::error::Error>> {
+        let url = Url::parse("https://example.com/url.yaml")?;
+        for (disposition, expected) in [
+            (
+                r#"attachment; filename="My \"quoted\" profile.yaml""#,
+                Some("My \"quoted\" profile.yaml"),
+            ),
+            (r#"attachment; filename="a;b.yaml""#, Some("a;b.yaml")),
+            (
+                r"attachment; filename=fallback.yaml; filename*=UTF-8''My%20Profile.yaml",
+                Some("My Profile.yaml"),
+            ),
+            (r#"attachment; filename="a\\b.yaml""#, Some("a\\b.yaml")),
+        ] {
+            let mut headers = HeaderMap::new();
+            headers.insert("content-disposition", HeaderValue::from_str(disposition)?);
+            let document = decode_subscription(&url, &headers, "proxies: []")?;
+            assert_eq!(document.filename.as_deref(), expected, "{disposition}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn ignores_non_ascii_usage_headers() -> Result<(), Box<dyn std::error::Error>> {
+        let url = Url::parse("https://example.com/url.yaml")?;
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            "subscription-userinfo",
+            HeaderValue::from_bytes(b"upload=1; download=2; total=3; expire=4; note=\xff")?,
+        );
+        let document = decode_subscription(&url, &headers, "proxies: []")?;
+        assert!(document.usage.is_none());
         Ok(())
     }
 

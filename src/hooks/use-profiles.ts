@@ -41,10 +41,11 @@ export const useProfiles = () => {
     async (value: ProfilePatch) => {
       if (profiles?.current) {
         const uid = profiles.current
-        await mutate(() => patchProfile(uid, value), {
+        const result = await mutate(() => patchProfile(uid, value), {
           id: `patch-profile:${uid}`,
           errorNotice: false,
         })
+        if (!result.ok) return
         void mutateProfiles()
       }
     },

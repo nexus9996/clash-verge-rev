@@ -273,6 +273,7 @@ export const useMihomoWsSubscription = <T>(
           clearTimeout(timerId)
           timerId = null
         }
+        flush()
       }
     } else {
       wrappedNext = baseNext

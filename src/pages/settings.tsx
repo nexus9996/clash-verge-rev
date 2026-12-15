@@ -25,7 +25,7 @@ const SettingPage = () => {
   }
 
   const toGithubRepo = useLockFn(() =>
-    openExternalUrl('https://github.com/clash-verge-rev/clash-verge-rev').catch(
+    openExternalUrl('https://github.com/nexus9996/clash-verge-rev').catch(
       onError,
     ),
   )

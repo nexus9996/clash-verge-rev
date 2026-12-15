@@ -293,7 +293,16 @@ impl CoreManager {
             Ok(outcome) => outcome,
             Err(error) => {
                 tracing::Span::current().record("outcome", "rolled_back");
-                self.restore_profile_config(rollback).await?;
+                if let Err(rollback_error) = self.restore_profile_config(rollback).await {
+                    logging!(
+                        error,
+                        Type::Core,
+                        "Configuration update failed: {error:#}; failed to restore previous Core configuration: {rollback_error:#}"
+                    );
+                    return Err(error.context(format!(
+                        "failed to restore previous Core configuration: {rollback_error:#}"
+                    )));
+                }
                 return Err(error);
             }
         };
@@ -309,7 +318,16 @@ impl CoreManager {
             }
             Err(error) => {
                 tracing::Span::current().record("outcome", "save_rolled_back");
-                self.restore_profile_config(rollback).await?;
+                if let Err(rollback_error) = self.restore_profile_config(rollback).await {
+                    logging!(
+                        error,
+                        Type::Core,
+                        "Saving the selected profile failed: {error:#}; failed to restore previous Core configuration: {rollback_error:#}"
+                    );
+                    return Err(error.context(format!(
+                        "failed to restore previous Core configuration: {rollback_error:#}"
+                    )));
+                }
                 Err(error)
             }
         }

@@ -24,6 +24,7 @@ pub async fn save_webdav_config(
     // The password is a credential: prefer the OS keychain and clear any legacy
     // encrypted copy. Fall back to the encrypted config field only where no
     // keychain service is available, so WebDAV keeps working on minimal Linux.
+    let previous_password = crate::utils::keychain::get_webdav_password();
     let password_in_keychain = crate::utils::keychain::set_webdav_password(password.as_str()).is_ok();
     let legacy_password = if password_in_keychain { None } else { Some(password) };
 
@@ -40,6 +41,17 @@ pub async fn save_webdav_config(
     });
     if let Err(error) = verge.latest_arc().save_file().await {
         transaction.rollback();
+        if password_in_keychain {
+            let restored = match previous_password {
+                Some(previous) => crate::utils::keychain::set_webdav_password(previous.as_str()),
+                None => crate::utils::keychain::delete_webdav_password(),
+            };
+            if let Err(rollback_error) = restored {
+                return Err(
+                    format!("{error}; failed to restore the WebDAV keychain password: {rollback_error:#}").into(),
+                );
+            }
+        }
         return Err(error.to_string().into());
     }
     transaction.commit();

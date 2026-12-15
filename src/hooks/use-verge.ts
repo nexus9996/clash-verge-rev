@@ -1,3 +1,4 @@
+import i18n from 'i18next'
 import { useCallback } from 'react'
 
 import { getVergeConfig, patchVergeConfig } from '@/services/cmds'
@@ -47,11 +48,14 @@ export const useVerge = () => {
   // Callers own the error toast (GuardState onCatch / page onError), so the
   // funnel must not add a second one.
   const patchVerge = useCallback(async (value: Partial<IVergeConfig>) => {
-    await mutate(() => patchVergeConfig(value), {
+    const result = await mutate(() => patchVergeConfig(value), {
       id: 'patch-verge-config',
       revalidate: [['getVergeConfig']],
       errorNotice: false,
     })
+    if (!result.ok) {
+      throw new Error(i18n.t(($) => $.shared.feedback.errors.operationFailed))
+    }
   }, [])
 
   return {
