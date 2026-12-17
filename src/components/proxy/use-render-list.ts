@@ -8,8 +8,7 @@ import { type DelaySnapshot } from '@/services/delay'
 import {
   findCurrentGroupMember,
   resolveMember,
-  selectGlobalChainNodes,
-  selectRuleChainMembers,
+  selectChainMembers,
   type ProxyGroupView,
   type ProxyMemberRef,
   type ProxyNodeView,
@@ -237,7 +236,7 @@ const groupOccurrences = <T>(list: T[], size: number): T[][] =>
     return acc
   }, [])
 
-export const CHAIN_DELAY_GROUP = 'chain-mode'
+const CHAIN_DELAY_GROUP = 'chain-mode'
 
 const virtualGroup = (members: ProxyGroupView['members']): ProxyGroupView => ({
   name: CHAIN_DELAY_GROUP,
@@ -273,33 +272,9 @@ export const useRenderList = (
   )?.proxies
 
   const chainOccurrences = useMemo(() => {
-    if (!proxyView || !isChainMode) return []
-    if (mode === 'rule' && selectedGroup) {
-      return selectRuleChainMembers(proxyView, selectedGroup)
-    }
-    if (!runtimeConfig) return []
-    return selectGlobalChainNodes(proxyView, runtimeProxies).map(
-      (node, memberIndex) => ({
-        memberIndex,
-        member: {
-          kind: 'node' as const,
-          ref: {
-            kind: 'node' as const,
-            name: node.name,
-            recordId: node.recordId,
-          },
-          node,
-        },
-      }),
-    )
-  }, [
-    isChainMode,
-    mode,
-    proxyView,
-    runtimeConfig,
-    runtimeProxies,
-    selectedGroup,
-  ])
+    if (!proxyView || !isChainMode || !selectedGroup) return []
+    return selectChainMembers(proxyView, selectedGroup, runtimeProxies)
+  }, [isChainMode, proxyView, runtimeProxies, selectedGroup])
 
   const renderGroups = useMemo(() => {
     if (!proxyView) return []

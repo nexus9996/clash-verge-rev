@@ -98,11 +98,8 @@ const ProfilePage = () => {
   const currentProfile = profiles.current
 
   useEffect(() => {
-    const unlisten = getCurrentWindow().onDragDropEvent(async (event) => {
-      if (event.payload.type !== 'drop') return
-      const paths = event.payload.paths
+    const importProfiles = async (paths: string[]) => {
       let imported = false
-
       for (const file of paths) {
         if (!file.endsWith('.yaml') && !file.endsWith('.yml')) {
           showNotice.error('profiles.page.feedback.errors.onlyYaml')
@@ -146,10 +143,18 @@ const ProfilePage = () => {
       } catch (err) {
         showNotice.error(err, 3000)
       }
-    })
+    }
+
+    const unlisten = getCurrentWindow()
+      .onDragDropEvent((event) => {
+        if (event.payload.type === 'drop') {
+          importProfiles(event.payload.paths).catch(showNotice.error)
+        }
+      })
+      .catch(console.warn)
 
     return () => {
-      void unlisten.then((cleanup) => cleanup())
+      unlisten.then((cleanup) => cleanup?.()).catch(console.warn)
     }
   }, [])
 
@@ -334,7 +339,7 @@ const ProfilePage = () => {
         showNotice.error('profiles.page.feedback.errors.reorderFailed', 3000)
         return
       }
-      mutateProfiles()
+      mutateProfiles().catch(console.error)
     } catch (error) {
       setProfileDndRevision((revision) => revision + 1)
       showNotice.error(error)
@@ -362,7 +367,7 @@ const ProfilePage = () => {
         showNotice.error('profiles.page.feedback.errors.enhanceFailed', 3000)
         return
       }
-      mutateLogs()
+      mutateLogs().catch(console.error)
       if (notifySuccess) {
         showNotice.success(
           'profiles.page.feedback.notifications.profileReactivated',
@@ -388,8 +393,7 @@ const ProfilePage = () => {
         showNotice.error('profiles.page.feedback.errors.deleteFailed', 3000)
         return
       }
-      mutateProfiles()
-      mutateLogs()
+      Promise.all([mutateProfiles(), mutateLogs()]).catch(console.error)
     } catch (err) {
       showNotice.error(err)
     } finally {
@@ -406,9 +410,15 @@ const ProfilePage = () => {
     async (uids: string[]) => {
       if (uids.length === 0) return
 
-      const throttleMutate = throttle(mutateProfiles, 2000, {
-        trailing: true,
-      })
+      const throttleMutate = throttle(
+        () => {
+          mutateProfiles().catch(console.error)
+        },
+        2000,
+        {
+          trailing: true,
+        },
+      )
       let cursor = 0
 
       const updateOne = async (uid: string) => {
@@ -441,7 +451,7 @@ const ProfilePage = () => {
       } finally {
         throttleMutate.cancel()
         setLoadingProfiles(uids, false)
-        void mutateProfiles()
+        mutateProfiles().catch(console.error)
       }
     },
     [mutateProfiles, setLoadingProfiles],
@@ -507,7 +517,7 @@ const ProfilePage = () => {
       if (batchMode) {
         toggleProfileSelection(uid)
       } else {
-        onDeleteRef.current(uid)
+        void onDeleteRef.current(uid)
       }
     },
     [batchMode, toggleProfileSelection],
@@ -850,7 +860,7 @@ const ProfilePage = () => {
       <ProfileViewer
         ref={viewerRef}
         onChange={async (isActivating) => {
-          mutateProfiles()
+          mutateProfiles().catch(console.error)
           if (isActivating) {
             await onEnhance(false)
           }

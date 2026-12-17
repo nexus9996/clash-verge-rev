@@ -299,6 +299,7 @@ impl IVerge {
                 needs_fix = true;
             } else if core.as_str() != Self::BUNDLED_CLASH_CORE
                 && !dirs::clash_core_path(core.as_str()).is_ok_and(|path| path.is_file())
+                && dirs::adopt_legacy_core(core.as_str()).is_err()
             {
                 logging!(
                     warn,

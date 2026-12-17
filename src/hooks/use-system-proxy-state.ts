@@ -31,7 +31,7 @@ export const useSystemProxyState = () => {
     if (proxy_auto_config) {
       if (!autoproxy?.enable) return false
       if (!pacPort) return false
-      // The backend appends a cache-busting query to the PAC URL (#8609); compare the path only.
+      // The backend appends a cache-busting query to the PAC URL (GH-8609); compare the path only.
       return (
         autoproxy.url.split('?')[0] === `http://${host}:${pacPort}/commands/pac`
       )

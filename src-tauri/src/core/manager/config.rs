@@ -1,5 +1,5 @@
 use super::{CoreManager, PROFILE_SELECTIONS_PENDING_COMMIT, RunningMode};
-use crate::core::notify::{NoticeStatus, Refresh, announce};
+use crate::core::notify::NoticeStatus;
 use crate::core::service::StageRequest;
 use crate::{
     config::{Config, IProfiles, profiles::save_profiles, runtime::IRuntime},
@@ -273,6 +273,7 @@ impl CoreManager {
         &self,
         candidate: &IProfiles,
         rollback: &IProfiles,
+        selections: &[(String, Option<String>)],
     ) -> Result<std::result::Result<ConfigUpdateGuard<'_>, ValidationOutcome>> {
         if handle::Handle::global().is_exiting() {
             return Ok(Err(ValidationOutcome::Skipped {
@@ -311,6 +312,21 @@ impl CoreManager {
             crate::config::profiles::restore_selected_nodes().await;
             return Ok(Err(outcome));
         }
+        for (group, node) in selections {
+            let mihomo = handle::Handle::mihomo();
+            let result = match node {
+                Some(node) => mihomo.select_node_for_group(group, node).await,
+                None => match mihomo.get_proxy_by_name(group).await {
+                    Ok(proxy) if proxy.proxy_type == tauri_plugin_mihomo::models::ProxyType::Selector => Ok(()),
+                    Ok(_) => mihomo.unfixed_proxy(group).await,
+                    Err(error) => Err(error),
+                },
+            };
+            if let Err(error) = result {
+                self.restore_profile_config(rollback).await?;
+                return Err(error.into());
+            }
+        }
         match save_profiles(candidate).await {
             Ok(()) => {
                 tracing::Span::current().record("outcome", "committed");
@@ -334,7 +350,9 @@ impl CoreManager {
     }
 
     async fn restore_profile_config(&self, profiles: &IProfiles) -> Result<()> {
-        let outcome = self.perform_config_update(Some(profiles)).await?;
+        let outcome = PROFILE_SELECTIONS_PENDING_COMMIT
+            .scope(true, self.perform_config_update(Some(profiles)))
+            .await?;
         if outcome.is_valid() {
             crate::config::profiles::restore_selected_nodes().await;
             handle::Handle::refresh_clash();
@@ -381,59 +399,6 @@ impl CoreManager {
         }
 
         self.validate_and_apply(transaction).await
-    }
-
-    /// Persists the proxy chain intent on the current profile and regenerates
-    /// through the validated profile transaction. A `None` chain clears the
-    /// intent (disconnect). The chain is validated against the current runtime
-    /// proxies before the profile is touched, so a rejected chain never mutates
-    /// persisted state (ADR-0005 D4).
-    pub async fn update_proxy_chain_config(&self, chain: Option<Vec<String>>) -> Result<ValidationOutcome> {
-        if let Some(chain) = &chain {
-            let runtime = Config::runtime().await.latest_arc();
-            let Some(config) = runtime.config.as_ref() else {
-                return Ok(ValidationOutcome::invalid_from_message("runtime config is unavailable"));
-            };
-            if let Err(error) = crate::config::proxy_chain::validate_proxy_chain(config, chain) {
-                return Ok(ValidationOutcome::invalid_from_message(error.to_string()));
-            }
-        }
-
-        let _profile_write = crate::config::profiles::PROFILE_WRITE_LOCK.lock().await;
-        let profiles = Config::profiles().await;
-        let outcome = profiles
-            .with_data_modify(|mut candidate| async move {
-                let original = candidate.clone();
-                let Some(current) = candidate.current.clone() else {
-                    anyhow::bail!("no current profile");
-                };
-                let Some(items) = candidate.items.as_mut() else {
-                    anyhow::bail!("no profile items");
-                };
-                let Some(item) = items
-                    .iter_mut()
-                    .find(|item| item.uid.as_deref() == Some(current.as_str()))
-                else {
-                    anyhow::bail!("current profile not found");
-                };
-                item.proxy_chain = chain.clone();
-
-                match self.update_config_forced_with_profiles(&candidate, &original).await? {
-                    Ok(guard) => Ok((candidate, Ok(guard))),
-                    Err(outcome) => Ok((original, Err(outcome))),
-                }
-            })
-            .await?;
-
-        match outcome {
-            Ok(_guard) => {
-                crate::config::profiles::restore_selected_nodes().await;
-                Config::sync_dns_override().await?;
-                announce(Refresh::Profiles);
-                Ok(ValidationOutcome::Valid)
-            }
-            Err(outcome) => Ok(outcome),
-        }
     }
 
     /// Commits the applied runtime even if restoring the system proxy subsequently fails.
@@ -620,7 +585,18 @@ impl CoreManager {
         crate::core::tray::health::invalidate();
         let result = handle::Handle::mihomo().reload_config(true, path).await;
         crate::core::tray::health::invalidate();
-        result
+        result?;
+        // A hot reload can reset the parent selector even if the chain itself is still selected.
+        let profiles = Config::profiles().await;
+        let committed = profiles.data_arc();
+        if Arc::ptr_eq(&committed, &profiles.latest_arc())
+            && let Some(uid) = &committed.current
+            && let Ok(item) = committed.get_item(uid)
+            && item.selected_chains().next().is_some()
+        {
+            self.restore_selected_nodes().await;
+        }
+        Ok(())
     }
 }
 

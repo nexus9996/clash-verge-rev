@@ -1,6 +1,7 @@
 use crate::core::notify::NoticeStatus;
 mod chain;
 pub mod field;
+pub(crate) mod proxy_chain;
 mod script;
 pub mod seq;
 
@@ -304,11 +305,14 @@ pub async fn enhance(profiles: &IProfiles) -> Result<EnhancedProfile> {
     };
 
     let RenderedConfig {
-        config,
+        mut config,
         exists_keys,
         logs,
         discarded_keys,
     } = render(profile, settings, dns_config, execute_script).await;
+    if let Ok(item) = profiles.get_item(profile_uid) {
+        proxy_chain::apply(&mut config, item);
+    }
     notify_discarded_keys(discarded_keys);
 
     Ok((config, exists_keys, logs, dns_override))

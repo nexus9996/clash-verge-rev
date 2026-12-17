@@ -140,7 +140,7 @@ export const CurrentProxyCard = () => {
   const onSelectionError = useCallback(
     (error: unknown) => {
       console.error('代理切换失败', error)
-      refreshProxy()
+      refreshProxy().catch(console.error)
     },
     [refreshProxy],
   )
@@ -327,6 +327,7 @@ export const CurrentProxyCard = () => {
       )
     } finally {
       autoCheckInProgressRef.current = false
+      refreshProxy().catch(console.error)
     }
   })
 
@@ -404,7 +405,7 @@ export const CurrentProxyCard = () => {
       }
     }
 
-    refreshProxy()
+    refreshProxy().catch(console.error)
   })
 
   const entrySummary = ({ ruleCount, isDefault }: RuleEntry) => {

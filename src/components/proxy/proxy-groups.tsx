@@ -34,7 +34,6 @@ import {
 } from '@/types/proxy-view'
 import { debugLog } from '@/utils/debug'
 
-import type { ProxyChainItem } from './proxy-chain-model'
 import { ProxyEmptyState } from './proxy-empty-state'
 import {
   resolveEmptyListReason,
@@ -88,7 +87,8 @@ function useStableCallback<T extends (...args: any[]) => any>(fn: T): T {
 interface Props {
   mode: string
   isChainMode?: boolean
-  chainConfigItems?: ProxyChainItem[] | null
+  chainGroup: string
+  onGroupSelect: (name: string) => void
   onExitChainMode: () => void
 }
 
@@ -130,7 +130,7 @@ function useProxyRenderState(
 
   const onHeadState = useCallback(
     (groupName: string, patch: Partial<HeadState>) => {
-      if (patch.open) onProxies()
+      if (patch.open) onProxies().catch(console.error)
       setListHeadState(groupName, patch)
     },
     [onProxies, setListHeadState],
@@ -167,7 +167,7 @@ function useProxyRenderState(
       } catch (error) {
         console.error(`[ProxyGroups] 延迟测试出错，组: ${groupName}`, error)
       } finally {
-        onProxies()
+        onProxies().catch(console.error)
       }
     }),
   )
@@ -210,14 +210,10 @@ function useProxyRenderState(
   }
 }
 
-function ChainProxyGroups(props: {
-  mode: string
-  chainConfigItems?: ProxyChainItem[] | null
-  onExitChainMode: () => void
-}) {
-  const { mode, chainConfigItems, onExitChainMode } = props
+function ChainProxyGroups(props: Props & { profile: IProfileItem }) {
+  const { mode, profile, onExitChainMode, onGroupSelect } = props
   const { proxyView } = useProxiesData()
-  const [selectedGroup, setSelectedGroup] = useState<string | null>(null)
+  const selectedGroup = props.chainGroup
 
   const availableGroups = useMemo(() => {
     const groups = proxyView?.groups
@@ -227,14 +223,15 @@ function ChainProxyGroups(props: {
     )
   }, [proxyView?.groups])
 
-  const defaultRuleGroup = useMemo(() => {
-    if (mode === 'rule' && availableGroups.length > 0) {
-      return availableGroups[0].name
-    }
-    return null
-  }, [availableGroups, mode])
-
-  const activeSelectedGroup = selectedGroup ?? defaultRuleGroup
+  const activeSelectedGroup =
+    mode === 'global'
+      ? 'GLOBAL'
+      : (availableGroups.find((group) => group.name === selectedGroup)?.name ??
+        availableGroups[0]?.name ??
+        null)
+  const saved = activeSelectedGroup
+    ? profile.proxy_chains?.[activeSelectedGroup]
+    : undefined
   const {
     renderList,
     onHeadState,
@@ -373,35 +370,38 @@ function ChainProxyGroups(props: {
     }
   })
 
-  if (!hasRenderableItems(renderList)) return emptyList
+  if (!activeSelectedGroup || !profile.uid || !proxyView) return emptyList
 
   return (
-    <Suspense fallback={<BaseLoading />}>
-      <ProxyGroupsChain
-        mode={mode}
-        chainConfigItems={chainConfigItems}
-        onExitChainMode={onExitChainMode}
-        availableGroups={availableGroups}
-        activeSelectedGroup={activeSelectedGroup}
-        showScrollTop={showScrollTop}
-        parentRef={parentRef}
-        totalSize={virtualizer.getTotalSize()}
-        virtualItems={virtualItems}
-        renderList={renderList}
-        activeStickyIndex={activeStickyIndex}
-        measureElement={virtualizer.measureElement}
-        onCheckAll={handleCheckAll}
-        onHeadState={onHeadState}
-        onLocation={handleLocation}
-        onGroupSelect={setSelectedGroup}
-        onScrollToTop={scrollToTop}
-      />
-    </Suspense>
+    <ProxyGroupsChain
+      mode={mode}
+      key={JSON.stringify([profile.uid, activeSelectedGroup, saved?.name])}
+      profileUid={profile.uid}
+      saved={saved}
+      onExitChainMode={onExitChainMode}
+      availableGroups={availableGroups}
+      activeSelectedGroup={activeSelectedGroup}
+      showScrollTop={showScrollTop}
+      parentRef={parentRef}
+      totalSize={virtualizer.getTotalSize()}
+      virtualItems={virtualItems}
+      renderList={renderList}
+      activeStickyIndex={activeStickyIndex}
+      measureElement={virtualizer.measureElement}
+      onCheckAll={handleCheckAll}
+      onHeadState={onHeadState}
+      onLocation={handleLocation}
+      onGroupSelect={onGroupSelect}
+      onScrollToTop={scrollToTop}
+    />
   )
 }
 
-function NormalProxyGroups(props: { mode: string }) {
-  const { mode } = props
+function NormalProxyGroups(props: {
+  mode: string
+  chains?: IProfileItem['proxy_chains']
+}) {
+  const { mode, chains } = props
   const stickyListRef = useRef<StickyVirtualListHandle>(null)
   const {
     verge,
@@ -468,7 +468,7 @@ function NormalProxyGroups(props: { mode: string }) {
   const onSelectionError = useCallback(
     (error: unknown) => {
       console.error('代理切换失败', error)
-      onProxies()
+      onProxies().catch(console.error)
     },
     [onProxies],
   )
@@ -616,6 +616,7 @@ function NormalProxyGroups(props: { mode: string }) {
       <ProxyRender
         item={item}
         stickyed={stickyed}
+        chain={chains?.[item.group.name]}
         onLocation={handleLocation}
         onCheckAll={handleCheckAll}
         onHeadState={stickyed ? onStickyHeadState : onHeadState}
@@ -626,6 +627,7 @@ function NormalProxyGroups(props: { mode: string }) {
       />
     ),
     [
+      chains,
       handleChangeProxy,
       handleCheckAll,
       onHeadState,
@@ -695,8 +697,8 @@ function NormalProxyGroups(props: { mode: string }) {
 }
 
 export const ProxyGroups = (props: Props) => {
-  const { mode, isChainMode = false, chainConfigItems, onExitChainMode } = props
-  const { profiles, isLoading: isProfilesLoading } = useProfiles()
+  const { mode, isChainMode = false } = props
+  const { profiles, current, isLoading: isProfilesLoading } = useProfiles()
   const { isProxyViewPending } = useProxiesData()
   const { isRunningModePending } = useSystemData()
 
@@ -713,14 +715,12 @@ export const ProxyGroups = (props: Props) => {
     case 'loading':
       return <BaseLoading />
     case 'render':
-      return isChainMode ? (
-        <ChainProxyGroups
-          mode={mode}
-          chainConfigItems={chainConfigItems}
-          onExitChainMode={onExitChainMode}
-        />
+      return isChainMode && current ? (
+        <Suspense fallback={<BaseLoading />}>
+          <ChainProxyGroups key={current.uid} {...props} profile={current} />
+        </Suspense>
       ) : (
-        <NormalProxyGroups mode={mode} />
+        <NormalProxyGroups mode={mode} chains={current?.proxy_chains} />
       )
   }
 }

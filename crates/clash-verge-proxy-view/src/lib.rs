@@ -104,6 +104,8 @@ pub struct ProxyGroupView {
 #[derive(Debug, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ProxyNodeView {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dialer_proxy: Option<String>,
     pub record_id: String,
     pub name: String,
     #[serde(rename = "type")]
@@ -468,6 +470,7 @@ fn build_group(name: String, proxy: Proxy, resolver: &MemberResolver<'_>) -> Pro
 
 fn build_node(record_id: String, name: String, proxy: Proxy, source: ProxyNodeSource) -> ProxyNodeView {
     let Proxy {
+        dialer_proxy,
         id,
         hidden,
         icon,
@@ -483,6 +486,7 @@ fn build_node(record_id: String, name: String, proxy: Proxy, source: ProxyNodeSo
     } = proxy;
 
     ProxyNodeView {
+        dialer_proxy: (!dialer_proxy.is_empty()).then_some(dialer_proxy),
         record_id,
         name,
         proxy_type,

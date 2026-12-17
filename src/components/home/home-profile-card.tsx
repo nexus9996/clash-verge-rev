@@ -289,7 +289,7 @@ export const HomeProfileCard = ({
       onProfileUpdated?.()
 
       // 刷新首页数据
-      refreshAll()
+      refreshAll().catch(console.error)
     } catch (err) {
       showNotice.error(err, 3000)
     } finally {

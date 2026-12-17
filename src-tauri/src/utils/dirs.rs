@@ -114,6 +114,21 @@ pub fn clash_core_download_path(core: &str) -> Result<PathBuf> {
         .ok_or_else(|| anyhow::anyhow!("Failed to get the core directory"))
 }
 
+/// Earlier versions bundled every core beside the app, and an in-place Windows upgrade leaves it there.
+pub fn adopt_legacy_core(core: &str) -> Result<()> {
+    let target = clash_core_download_path(core)?;
+    let legacy = std::env::current_exe()?.with_file_name(format!("{core}{}", std::env::consts::EXE_SUFFIX));
+    anyhow::ensure!(legacy.is_file(), "no bundled copy of {core}");
+    if let Some(directory) = target.parent() {
+        fs::create_dir_all(directory)?;
+    }
+    // Renamed into place so an interrupted copy never counts as an installed core.
+    let staged = target.with_extension("tmp");
+    fs::copy(legacy, &staged)?;
+    fs::rename(staged, target)?;
+    Ok(())
+}
+
 pub fn app_logs_dir() -> Result<PathBuf> {
     Ok(app_home_dir()?.join("logs"))
 }

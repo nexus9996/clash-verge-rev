@@ -340,8 +340,7 @@ export const ProxiesEditorViewer = (props: Props) => {
 
   useEffect(() => {
     if (!open) return
-    fetchContent()
-    fetchProfile()
+    Promise.all([fetchContent(), fetchProfile()]).catch(showNotice.error)
   }, [fetchContent, fetchProfile, open])
 
   const handleSave = useLockFn(async () => {

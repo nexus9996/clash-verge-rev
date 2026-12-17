@@ -11,7 +11,6 @@ mod port;
 mod prfitem;
 pub(crate) mod profile_storage;
 pub mod profiles;
-pub(crate) mod proxy_chain;
 pub mod runtime;
 pub(crate) mod snapshot;
 mod verge;

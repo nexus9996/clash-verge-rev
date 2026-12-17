@@ -67,7 +67,7 @@ const { proxyView, delayManager, hookState } = vi.hoisted(() => {
       'c:1': node('c:1', 'node-b'),
       'c:direct': node('c:direct', 'DIRECT'),
     },
-    standalone: ['c:direct'],
+    standalone: ['c:direct', 'c:0', 'c:1'],
     providers: [],
   } as unknown as ProxyViewV1
 
@@ -87,7 +87,9 @@ vi.mock('@/hooks/data', () => ({
   useAppRefreshers: () => ({ refreshProxy: () => {} }),
 }))
 vi.mock('@/hooks/use-clash', () => ({
-  useRuntimeConfig: () => ({ data: null }),
+  useRuntimeConfig: () => ({
+    data: { proxies: [{ name: 'node-a' }, { name: 'node-b' }] },
+  }),
 }))
 vi.mock('@/hooks/use-group-delays', () => ({
   useGroupsDelays: () => new Map(),

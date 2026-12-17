@@ -101,6 +101,7 @@ async fn from_local(
         file: Some(file),
         url: None,
         selected: None,
+        proxy_chains: Default::default(),
         extra: None,
         option: Some(PrfOption {
             update_interval,
@@ -112,7 +113,6 @@ async fn from_local(
             ..PrfOption::default()
         }),
         home: None,
-        proxy_chain: None,
         updated: Some(jiff::Timestamp::now().as_second() as usize),
         file_data: Some(file_data.unwrap_or_else(|| tmpl::ITEM_LOCAL.into())),
     })
@@ -165,10 +165,10 @@ pub(crate) async fn build_remote_profile(
         file: Some(file),
         url: Some(url),
         selected: None,
+        proxy_chains: Default::default(),
         extra,
         option: Some(option),
         home,
-        proxy_chain: None,
         updated: Some(updated),
         file_data: Some(body),
     })

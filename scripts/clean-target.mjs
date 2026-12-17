@@ -27,7 +27,9 @@ const walkBytes = (dir) => {
 
 const dirBytes = (dir) => {
   try {
-    const kilobytes = execFileSync('du', ['-sk', dir], { encoding: 'utf8' }).split('\t')[0]
+    const kilobytes = execFileSync('du', ['-sk', dir], {
+      encoding: 'utf8',
+    }).split('\t')[0]
     return Number(kilobytes) * 1024
   } catch {
     return walkBytes(dir)
@@ -51,7 +53,9 @@ if (!existsSync(TARGET_DIR)) {
 }
 
 console.log(`target: ${TARGET_DIR} (${format(dirBytes(TARGET_DIR))})`)
-for (const name of PROFILES.filter((profile) => existsSync(join(TARGET_DIR, profile)))) {
+for (const name of PROFILES.filter((profile) =>
+  existsSync(join(TARGET_DIR, profile)),
+)) {
   console.log(`  ${name}: ${format(dirBytes(join(TARGET_DIR, name)))}`)
 }
 
@@ -63,7 +67,10 @@ if (!APPLY) {
 if (hasCargo(['gc', '--version'])) {
   execFileSync('cargo', ['gc', '--unused'], { cwd: ROOT, stdio: 'inherit' })
 } else if (hasCargo(['steward', '--version'])) {
-  execFileSync('cargo', ['steward', 'gc', '--apply'], { cwd: ROOT, stdio: 'inherit' })
+  execFileSync('cargo', ['steward', 'gc', '--apply'], {
+    cwd: ROOT,
+    stdio: 'inherit',
+  })
 } else {
   console.error('cargo-gc or cargo-steward is required: cargo install cargo-gc')
   process.exit(2)

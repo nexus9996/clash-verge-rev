@@ -1,4 +1,4 @@
-use super::CmdResult;
+use super::{CmdResult, CommandFailure};
 use crate::{
     cmd::StringifyErr as _,
     config::Config,
@@ -13,13 +13,24 @@ use std::{
     sync::{Mutex, OnceLock},
 };
 
-/// Merges one selection pair into fresh backend state to avoid stale-list overwrites.
+fn selection_error(error: anyhow::Error) -> CommandFailure {
+    if error.is::<crate::feat::UnavailableChainNode>() {
+        CommandFailure::coded("PROXY_CHAIN_UNAVAILABLE", error)
+    } else {
+        CommandFailure::plain(error)
+    }
+}
+
 #[tauri::command]
 #[specta::specta]
-pub async fn record_selected_node(group_name: String, node: String) -> CmdResult<()> {
-    crate::config::profiles::record_selected_node(&group_name, &node)
+pub async fn set_proxy_chain(
+    profile_uid: String,
+    group_names: Vec<tristr::alias::String>,
+    action: crate::feat::ChainAction,
+) -> CmdResult<Vec<tristr::alias::String>> {
+    crate::feat::set_proxy_chain(&profile_uid, &group_names, action)
         .await
-        .stringify_err()
+        .map_err(selection_error)
 }
 
 #[tauri::command]
@@ -27,7 +38,7 @@ pub async fn record_selected_node(group_name: String, node: String) -> CmdResult
 pub async fn switch_proxy_node(group_name: String, proxy_name: String, unfix: bool) -> CmdResult<()> {
     crate::feat::switch_proxy_node(&group_name, &proxy_name, unfix)
         .await
-        .stringify_err()
+        .map_err(selection_error)
 }
 
 type GroupLayout = (Vec<String>, BTreeMap<String, GroupScope>);
@@ -131,7 +142,7 @@ pub async fn get_proxy_view() -> CmdResult<ProxyViewV1> {
         derived_group_layout(latest_runtime.revision, latest_runtime.config.as_ref());
 
     let mihomo = Handle::mihomo();
-    let (proxies, providers) = tokio::join!(mihomo.get_proxies(), mihomo.get_proxy_providers(),);
+    let (proxies, providers) = tokio::join!(crate::feat::selectable_proxies(), mihomo.get_proxy_providers());
     let proxies = proxies.stringify_err()?;
 
     Ok(ProxyViewBuilder::build(ProxyViewInput {

@@ -180,6 +180,7 @@ pub async fn update_profile(uid: &str, option: Option<&PrfOption>, trigger: Upda
         }
         None => false,
     };
+    let _write = crate::config::profiles::PROFILE_WRITE_LOCK.lock().await;
     let profiles = Config::profiles().await;
     let is_current = profiles.latest_arc().current.as_deref() == Some(uid);
     let should_refresh = is_current || (!profile_persisted && trigger.is_manual());

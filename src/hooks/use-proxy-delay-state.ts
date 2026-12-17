@@ -4,6 +4,7 @@ import { useCallback, useEffect, useReducer } from 'react'
 import delayManager, { type DelayUpdate } from '@/services/delay'
 import {
   isInteractableMember,
+  isIdleChain,
   memberDetails,
   type ResolvedProxyMember,
 } from '@/types/proxy-view'
@@ -42,7 +43,8 @@ export function useProxyDelayState(
   const name = member.ref.name
   const details = memberDetails(member)
   const unresolved = member.kind === 'unresolved'
-  const isPreset = unresolved || PRESET_PROXY_NAMES.includes(name)
+  const isPreset =
+    unresolved || isIdleChain(member) || PRESET_PROXY_NAMES.includes(name)
   const [delayState, setDelayState] = useReducer(identity, INITIAL_DELAY)
 
   useEffect(() => {

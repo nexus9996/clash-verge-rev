@@ -179,14 +179,17 @@ const loadLanguageSections = async (
 const getLoadedLanguageSections = (language: string) =>
   Object.keys(i18n.getResourceBundle(language, 'translation') ?? {})
 
-i18n.use(initReactI18next).init({
-  resources: {},
-  lng: FALLBACK_LANGUAGE,
-  fallbackLng: FALLBACK_LANGUAGE,
-  interpolation: {
-    escapeValue: false,
-  },
-})
+i18n
+  .use(initReactI18next)
+  .init({
+    resources: {},
+    lng: FALLBACK_LANGUAGE,
+    fallbackLng: FALLBACK_LANGUAGE,
+    interpolation: {
+      escapeValue: false,
+    },
+  })
+  .catch(console.error)
 
 /**
  * In-flight section bundles, so concurrent callers (a hover preload racing the

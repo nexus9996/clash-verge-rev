@@ -359,7 +359,7 @@ impl Tray {
 
         let (proxy_nodes_data, runtime_proxy_groups_order) = if fetch_proxy_groups {
             let proxy_nodes_data =
-                match tokio::time::timeout(Duration::from_millis(1000), handle::Handle::mihomo().get_proxies()).await {
+                match tokio::time::timeout(Duration::from_millis(1000), feat::selectable_proxies()).await {
                     Ok(Ok(proxies)) => Some(proxies),
                     Ok(Err(error)) => {
                         logging!(warn, Type::Tray, "Failed to fetch proxies for the tray menu: {error}");

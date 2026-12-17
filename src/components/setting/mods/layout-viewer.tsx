@@ -84,7 +84,7 @@ export const LayoutViewer = forwardRef<DialogRef>((_, ref) => {
   useEffect(() => {
     if (!open || iconsLoadedRef.current) return
     iconsLoadedRef.current = true
-    initIconPath()
+    initIconPath().catch(showNotice.error)
   }, [open])
 
   async function initIconPath() {
@@ -659,7 +659,7 @@ export const LayoutViewer = forwardRef<DialogRef>((_, ref) => {
               onClick={async () => {
                 if (verge?.common_tray_icon) {
                   onChangeData({ common_tray_icon: false })
-                  patchVerge({ common_tray_icon: false })
+                  patchVerge({ common_tray_icon: false }).catch(onError)
                 } else {
                   const selected = await openDialog({
                     directory: false,
@@ -678,7 +678,7 @@ export const LayoutViewer = forwardRef<DialogRef>((_, ref) => {
                     })
                     await initIconPath()
                     onChangeData({ common_tray_icon: true })
-                    patchVerge({ common_tray_icon: true })
+                    patchVerge({ common_tray_icon: true }).catch(onError)
                   }
                 }
               }}
@@ -714,7 +714,7 @@ export const LayoutViewer = forwardRef<DialogRef>((_, ref) => {
               onClick={async () => {
                 if (verge?.sysproxy_tray_icon) {
                   onChangeData({ sysproxy_tray_icon: false })
-                  patchVerge({ sysproxy_tray_icon: false })
+                  patchVerge({ sysproxy_tray_icon: false }).catch(onError)
                 } else {
                   const selected = await openDialog({
                     directory: false,
@@ -733,7 +733,7 @@ export const LayoutViewer = forwardRef<DialogRef>((_, ref) => {
                     )
                     await initIconPath()
                     onChangeData({ sysproxy_tray_icon: true })
-                    patchVerge({ sysproxy_tray_icon: true })
+                    patchVerge({ sysproxy_tray_icon: true }).catch(onError)
                   }
                 }
               }}
@@ -765,7 +765,7 @@ export const LayoutViewer = forwardRef<DialogRef>((_, ref) => {
               onClick={async () => {
                 if (verge?.tun_tray_icon) {
                   onChangeData({ tun_tray_icon: false })
-                  patchVerge({ tun_tray_icon: false })
+                  patchVerge({ tun_tray_icon: false }).catch(onError)
                 } else {
                   const selected = await openDialog({
                     directory: false,
@@ -783,7 +783,7 @@ export const LayoutViewer = forwardRef<DialogRef>((_, ref) => {
                     })
                     await initIconPath()
                     onChangeData({ tun_tray_icon: true })
-                    patchVerge({ tun_tray_icon: true })
+                    patchVerge({ tun_tray_icon: true }).catch(onError)
                   }
                 }
               }}

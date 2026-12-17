@@ -116,9 +116,11 @@ const Layout = () => {
     (payload: [string, string]) => {
       const [status, msg] = payload
       try {
-        handleNoticeMessage(status, msg, (path) =>
-          navigate(resolveNavigationPath(path)),
-        )
+        handleNoticeMessage(status, msg, (path, options) => {
+          Promise.resolve(navigate(resolveNavigationPath(path), options)).catch(
+            console.error,
+          )
+        })
       } catch (error) {
         console.error('[通知处理] 失败:', error)
       }
@@ -132,7 +134,7 @@ const Layout = () => {
   useEffect(() => {
     if (language) {
       dayjs.locale(resolveDayjsLocale(language))
-      switchLanguage(language)
+      void switchLanguage(language)
     }
   }, [language, switchLanguage])
 

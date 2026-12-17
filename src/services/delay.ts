@@ -5,6 +5,7 @@ import {
 } from 'tauri-plugin-mihomo-api'
 
 import {
+  isIdleChain,
   memberDetails,
   providerNameOf,
   type InteractableProxyMember,
@@ -76,7 +77,7 @@ class DelayManager {
       }
     }
 
-    Promise.resolve().then(run)
+    queueMicrotask(run)
   }
 
   private scheduleItemFlush() {
@@ -290,7 +291,7 @@ class DelayManager {
   }
 
   getDelayFix(member: ResolvedProxyMember, group: string) {
-    if (member.kind === 'unresolved') return -1
+    if (member.kind === 'unresolved' || isIdleChain(member)) return -1
     const details = memberDetails(member)
     const name = member.ref.name
     const update = this.getDelayUpdate(name, group)
@@ -387,12 +388,13 @@ class DelayManager {
   }
 
   async checkListDelay(
-    proxies: InteractableProxyMember[],
+    members: InteractableProxyMember[],
     group: string,
     timeout: number,
     concurrency = 20,
     signal?: AbortSignal,
   ) {
+    const proxies = members.filter((member) => !isIdleChain(member))
     debugLog(
       `[DelayManager] 批量测试延迟开始，组: ${group}, 数量: ${proxies.length}, 并发数: ${concurrency}`,
     )

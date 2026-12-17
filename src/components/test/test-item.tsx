@@ -140,7 +140,7 @@ export const TestItem = ({ itemData, onEdit, onDelete: removeTest }: Props) => {
               onClick={(e) => {
                 e.preventDefault()
                 e.stopPropagation()
-                onDelay()
+                void onDelay()
               }}
               sx={({ palette }) => ({
                 ':hover': { bgcolor: alpha(palette.primary.main, 0.15) },
@@ -157,7 +157,7 @@ export const TestItem = ({ itemData, onEdit, onDelete: removeTest }: Props) => {
               onClick={(e) => {
                 e.preventDefault()
                 e.stopPropagation()
-                onDelay()
+                void onDelay()
               }}
               sx={({ palette }) => ({
                 color: delayManager.formatDelayColor(delay),

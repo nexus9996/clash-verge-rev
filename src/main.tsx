@@ -105,5 +105,5 @@ window.addEventListener('beforeunload', () => {
 // Page loaded event
 window.addEventListener('DOMContentLoaded', () => {
   // Clean up all WebSocket instances to prevent memory leaks
-  MihomoWebSocket.cleanupAll()
+  MihomoWebSocket.cleanupAll().catch(console.warn)
 })
